@@ -10,6 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <!-- Firebase Realtime Database SDK (Compat CDN) -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -75,7 +78,7 @@
             </span>
           </div>
           <p class="text-[11px] text-gray-400 truncate">
-            Malandighi, Durgapur • Synced via <span class="font-mono text-gray-300">trimurti_orders</span> • <span id="live-clock" class="font-mono text-gold-400">--:--:--</span>
+            Malandighi, Durgapur • Synced via <span class="font-mono text-gold-400">Firebase (trimurti-pos)</span> • <span id="live-clock" class="font-mono text-gold-400">--:--:--</span>
           </p>
         </div>
       </div>
@@ -97,7 +100,7 @@
         <button
           onclick="manualRefresh()"
           class="px-3 py-2 rounded-xl text-xs font-bold bg-white/5 hover:bg-white/10 text-gray-200 border border-white/15 transition flex items-center gap-1.5"
-          title="Refresh orders from localStorage"
+          title="Refresh orders"
         >
           <span>↻</span>
           <span class="hidden sm:inline">Refresh</span>
@@ -203,7 +206,7 @@
       <div>
         <h3 class="text-lg font-extrabold text-white">Clear Completed Orders?</h3>
         <p class="text-sm text-gray-400 mt-1">
-          This will permanently remove all <strong class="text-white">Completed</strong> orders from the kitchen display. Active orders will stay safe.
+          This will permanently remove all <strong class="text-white">Completed</strong> orders from Firebase and the kitchen display. Active orders will stay safe.
         </p>
       </div>
       <div class="flex items-center gap-2.5 pt-1">
@@ -222,6 +225,17 @@
 
   <!-- ==================== KDS SCRIPT ==================== -->
   <script>
+    // Firebase Configuration (trimurti-pos)
+    const firebaseConfig = {
+      apiKey: "AIzaSyBdEmv6_wPv5m8oDy2VsaLRoKoVxQ8Wu9I",
+      authDomain: "trimurti-pos.firebaseapp.com",
+      databaseURL: "https://trimurti-pos-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "trimurti-pos",
+      storageBucket: "trimurti-pos.firebasestorage.app"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
     const ORDERS_STORAGE_KEY = 'trimurti_orders';
     const FILTER_OPTIONS = ['All Active', 'Pending', 'Preparing', 'Ready', 'Completed'];
 
@@ -230,93 +244,41 @@
     let currentFilter = 'All Active';
     let soundEnabled = true;
     let audioCtx = null;
+    let isFirstLoad = true;
 
-    // Realistic sample orders pre-loaded only if localStorage is completely empty
-    function getSampleOrders() {
-      const now = Date.now();
-      return [
-        {
-          orderId: 'TM-2026-1042',
-          tableNumber: 3,
-          timestamp: now - 2 * 60 * 1000, // 2 mins ago
-          dateStr: new Date(now - 2 * 60 * 1000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }),
-          paymentStatus: 'PAID',
-          paymentLabel: 'PAID ONLINE (UPI)',
-          txnId: 'pay_DEMO8291AB',
-          custName: 'Rahul',
-          custPhone: '9832012345',
-          items: [
-            { itemId: 'rc-6', name: 'Chicken Fried Rice', size: 'F', price: 140, qty: 1 },
-            { itemId: 'ch-6', name: 'Chilli Chicken Gravy', size: 'H', price: 100, qty: 1 },
-            { itemId: 'roll-3', name: 'Egg Chicken Roll', size: '', price: 70, qty: 2 }
-          ],
-          total: 380,
-          status: 'Pending'
-        },
-        {
-          orderId: 'TM-2026-1041',
-          tableNumber: 5,
-          timestamp: now - 8 * 60 * 1000, // 8 mins ago
-          dateStr: new Date(now - 8 * 60 * 1000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }),
-          paymentStatus: 'COUNTER',
-          paymentLabel: 'PAY AT COUNTER',
-          txnId: '',
-          custName: 'Ananya',
-          custPhone: '',
-          items: [
-            { itemId: 'cb-1', name: 'Lachha with Chilli Chicken', size: '', price: 150, qty: 2 },
-            { itemId: 'mm-1', name: 'Chicken Momo (6 Pcs.)', size: '', price: 50, qty: 1 }
-          ],
-          total: 350,
-          status: 'Preparing'
-        },
-        {
-          orderId: 'TM-2026-1039',
-          tableNumber: 1,
-          timestamp: now - 15 * 60 * 1000, // 15 mins ago
-          dateStr: new Date(now - 15 * 60 * 1000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }),
-          paymentStatus: 'PAID',
-          paymentLabel: 'PAID ONLINE (CARD)',
-          txnId: 'pay_DEMO5520XY',
-          custName: '',
-          custPhone: '',
-          items: [
-            { itemId: 'nd-5', name: 'Chicken Noodles', size: 'H', price: 40, qty: 2 },
-            { itemId: 'sn-4', name: 'Chicken Lollypop (4/2 Pcs.)', size: 'F', price: 140, qty: 1 }
-          ],
-          total: 220,
-          status: 'Ready'
+    // Live Firebase Realtime Listener
+    db.ref('orders').on('value', (snapshot) => {
+      const prevIds = new Set(orders.map(o => o.orderId));
+      const data = snapshot.val();
+      orders = data
+        ? Object.values(data).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+        : [];
+
+      // Keep local cache synced
+      localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
+
+      // Check for newly arrived orders (skip chime on initial page load)
+      if (!isFirstLoad) {
+        const newlyAdded = orders.filter(o => !prevIds.has(o.orderId));
+        if (newlyAdded.length > 0) {
+          playNewOrderChime();
+          const newest = newlyAdded[0];
+          showToast(`New Order: Table ${newest.tableNumber} (${newest.orderId})`);
         }
-      ];
-    }
-
-    // Load / Save localStorage
-    function loadOrders({ seedIfEmpty = false } = {}) {
-      try {
-        const raw = localStorage.getItem(ORDERS_STORAGE_KEY);
-        if (!raw) {
-          if (seedIfEmpty) {
-            orders = getSampleOrders();
-            saveOrders();
-          } else {
-            orders = [];
-          }
-          return;
-        }
-        const parsed = JSON.parse(raw);
-        orders = Array.isArray(parsed) ? parsed : [];
-      } catch (err) {
-        console.error('Error reading trimurti_orders:', err);
-        orders = [];
       }
-    }
+      isFirstLoad = false;
 
-    function saveOrders() {
-      try {
-        localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
-      } catch (err) {
-        console.error('Error saving trimurti_orders:', err);
-      }
+      updateStats();
+      renderFilterTabs();
+      renderOrders();
+    });
+
+    // Save to Firebase (and local cache)
+    function saveOrdersToFirebase() {
+      const map = {};
+      orders.forEach(o => { map[o.orderId] = o; });
+      db.ref('orders').set(map);
+      localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
     }
 
     // Web Audio API Chime Alert
@@ -458,16 +420,21 @@
       renderOrders();
     }
 
-    // Status Progression
+    // Status Progression (writes straight to Firebase)
     function advanceOrderStatus(orderId, nextStatus) {
-      const idx = orders.findIndex(o => o.orderId === orderId);
-      if (idx === -1) return;
-      orders[idx].status = nextStatus;
-      saveOrders();
-      updateStats();
-      renderFilterTabs();
-      renderOrders();
-      showToast(`${orderId} → ${nextStatus}`);
+      db.ref('orders/' + orderId + '/status').set(nextStatus)
+        .then(() => showToast(`${orderId} → ${nextStatus}`))
+        .catch(() => showToast('Failed to update status'));
+    }
+
+    // Send Live Message to Customer's Order Tracker
+    function sendKitchenNote(orderId) {
+      const input = document.getElementById(`note-input-${orderId}`);
+      if (!input) return;
+      const msg = input.value.trim();
+      db.ref('orders/' + orderId + '/kitchenNote').set(msg)
+        .then(() => showToast(`Message sent for ${orderId}`))
+        .catch(() => showToast('Failed to send message'));
     }
 
     // Clear Completed
@@ -486,27 +453,16 @@
 
     function confirmClearCompleted() {
       orders = orders.filter(o => o.status !== 'Completed');
-      saveOrders();
+      saveOrdersToFirebase();
       closeClearModal();
-      updateStats();
-      renderFilterTabs();
-      renderOrders();
       showToast('Cleared completed orders');
     }
 
     function manualRefresh() {
-      const prevIds = new Set(orders.map(o => o.orderId));
-      loadOrders({ seedIfEmpty: false });
-      const hasNew = orders.some(o => !prevIds.has(o.orderId));
       updateStats();
       renderFilterTabs();
       renderOrders();
-      if (hasNew) {
-        playNewOrderChime();
-        showToast('New order arrived!');
-      } else {
-        showToast('Synced with localStorage');
-      }
+      showToast('Synced with Firebase');
     }
 
     // Render Order Cards
@@ -568,8 +524,9 @@
       grid.innerHTML = filtered.map(order => {
         const theme = getStatusTheme(order.status);
         const isPaid = order.paymentStatus === 'PAID';
+        const utrText = order.txnId && order.txnId !== 'UPI_TO_VERIFY' ? ` • Ref: ${order.txnId}` : '';
         const paymentBadge = isPaid
-          ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">● PAID ONLINE</span>`
+          ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">● ${order.paymentLabel || 'PAID UPI'}${utrText}</span>`
           : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-orange-500/20 text-orange-300 border border-orange-500/40">● PAY AT COUNTER</span>`;
 
         const itemsHtml = (order.items || []).map(item => {
@@ -633,6 +590,23 @@
 
             <!-- Card Footer -->
             <div class="px-4 pb-4 pt-3 border-t border-white/10 bg-black/15 space-y-3">
+              <!-- Live Message to Customer -->
+              ${order.status !== 'Completed' ? `
+                <div class="flex gap-1.5">
+                  <input
+                    id="note-input-${order.orderId}"
+                    type="text"
+                    value="${(order.kitchenNote || '').replace(/"/g, '&quot;')}"
+                    placeholder="Msg to customer (e.g. 5 min left)..."
+                    class="flex-1 px-2.5 py-1.5 rounded-lg bg-obsidian border border-white/15 text-xs text-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-gold-500"
+                  />
+                  <button
+                    onclick="sendKitchenNote('${order.orderId}')"
+                    class="px-3 py-1.5 rounded-lg bg-gold-500 hover:bg-gold-400 text-obsidian font-extrabold text-xs transition shrink-0"
+                  >Send</button>
+                </div>
+              ` : ''}
+
               <div class="flex items-center justify-between">
                 <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Total Amount</span>
                 <span class="font-mono text-xl font-black text-gold-400">₹${order.total}</span>
@@ -644,23 +618,6 @@
       }).join('');
     }
 
-    // Cross-tab real-time sync from index.html
-    window.addEventListener('storage', (e) => {
-      if (e.key === ORDERS_STORAGE_KEY) {
-        const prevIds = new Set(orders.map(o => o.orderId));
-        loadOrders({ seedIfEmpty: false });
-        const newlyAdded = orders.filter(o => !prevIds.has(o.orderId));
-        updateStats();
-        renderFilterTabs();
-        renderOrders();
-        if (newlyAdded.length > 0) {
-          playNewOrderChime();
-          const newest = newlyAdded[0];
-          showToast(`New Order: Table ${newest.tableNumber} (${newest.orderId})`);
-        }
-      }
-    });
-
     // Periodically refresh elapsed time labels every 15 seconds
     setInterval(() => {
       document.querySelectorAll('.elapsed-time').forEach(el => {
@@ -671,7 +628,6 @@
 
     // Boot
     window.addEventListener('DOMContentLoaded', () => {
-      loadOrders({ seedIfEmpty: true });
       updateClock();
       setInterval(updateClock, 1000);
       updateStats();

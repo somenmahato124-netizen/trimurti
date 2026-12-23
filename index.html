@@ -10,6 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Firebase Realtime Database SDK (Compat CDN) -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -458,6 +461,17 @@
 
   <!-- ==================== APPLICATION SCRIPT ==================== -->
   <script>
+    // Firebase Configuration (trimurti-pos)
+    const firebaseConfig = {
+      apiKey: "AIzaSyBdEmv6_wPv5m8oDy2VsaLRoKoVxQ8Wu9I",
+      authDomain: "trimurti-pos.firebaseapp.com",
+      databaseURL: "https://trimurti-pos-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "trimurti-pos",
+      storageBucket: "trimurti-pos.firebasestorage.app"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
     const ORDERS_STORAGE_KEY = 'trimurti_orders';
     const MENU_STORAGE_KEY = 'trimurti_menu_v3';
     const LAST_ORDER_KEY = 'trimurti_last_order_id';
@@ -606,8 +620,6 @@
 
     function loadMenuData() {
       try {
-        localStorage.removeItem('trimurti_menu');
-        localStorage.removeItem('trimurti_menu_v2');
         const raw = localStorage.getItem(MENU_STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -623,6 +635,24 @@
 
     let MENU_DATA = loadMenuData();
 
+    // Live Firebase Menu Sync (Admin changes reflect immediately on all phones)
+    db.ref('menu').on('value', (snapshot) => {
+      const data = snapshot.val();
+      if (data) {
+        MENU_DATA = Array.isArray(data) ? data : Object.values(data);
+        localStorage.setItem(MENU_STORAGE_KEY, JSON.stringify(MENU_DATA));
+        renderMenu();
+      }
+    });
+
+    // Live Firebase Orders Sync (Kitchen status & message reflect immediately)
+    db.ref('orders').on('value', (snapshot) => {
+      const data = snapshot.val();
+      const list = data ? Object.values(data).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)) : [];
+      localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(list));
+      updateTrackerUI();
+    });
+
     // Customer-only State
     let selectedCategory = 'All';
     let searchQuery = '';
@@ -633,6 +663,9 @@
 
     function saveOrderForKitchen(newOrder) {
       try {
+        // Save to Firebase Realtime Database
+        db.ref('orders/' + newOrder.orderId).set(newOrder);
+        // Local fallback cache
         const raw = localStorage.getItem(ORDERS_STORAGE_KEY);
         const existing = raw ? JSON.parse(raw) : [];
         const ordersList = Array.isArray(existing) ? existing : [];
@@ -641,7 +674,7 @@
         localStorage.setItem(LAST_ORDER_KEY, newOrder.orderId);
         updateTrackerUI();
       } catch (e) {
-        console.error('Failed to save order to localStorage:', e);
+        console.error('Failed to save order:', e);
       }
     }
 
@@ -887,7 +920,6 @@
       const banner = document.getElementById('live-tracker-banner');
       const modal = document.getElementById('tracker-modal');
 
-      // Hide & clear tracker once order is Completed or not found
       if (!order || order.status === 'Completed') {
         banner.classList.add('hidden');
         if (modal) modal.classList.add('hidden');
@@ -1175,19 +1207,6 @@
     function orderMoreItems() {
       document.getElementById('receipt-modal').classList.add('hidden');
     }
-
-    // Live sync across tabs for both menu edits and kitchen order status/messages
-    window.addEventListener('storage', (event) => {
-      if (event.key === MENU_STORAGE_KEY) {
-        MENU_DATA = loadMenuData();
-        renderMenu();
-      } else if (event.key === ORDERS_STORAGE_KEY) {
-        updateTrackerUI();
-      }
-    });
-
-    // Fallback polling every 2s for live tracker updates
-    setInterval(updateTrackerUI, 2000);
 
     // Boot
     window.addEventListener('DOMContentLoaded', () => {

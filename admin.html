@@ -10,6 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <!-- Firebase Realtime Database SDK (Compat CDN) -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -100,7 +103,7 @@
       <div class="flex items-center gap-2 flex-wrap">
         <span class="hidden lg:inline-flex items-center gap-1.5 text-[11px] text-gray-400 bg-card border border-borderDark px-2.5 py-1.5 rounded-lg">
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          Synced with <code class="font-mono text-gray-200">index.html</code> &amp; <code class="font-mono text-gray-200">kitchen.html</code>
+          Synced via <code class="font-mono text-gold-400">Firebase (trimurti-pos)</code>
         </span>
 
         <nav class="flex items-center bg-obsidian p-1 rounded-xl border border-borderDark">
@@ -317,7 +320,7 @@
       <!-- Menu Count Info -->
       <div class="flex items-center justify-between px-1 text-xs text-gray-400">
         <span>Showing <strong id="menu-showing-count" class="text-white">0</strong> dishes</span>
-        <span>Changes save to <code class="font-mono text-gold-400">trimurti_menu_v3</code></span>
+        <span>Changes sync live to <code class="font-mono text-gold-400">Firebase &amp; index.html</code></span>
       </div>
 
       <!-- Menu Manager Table -->
@@ -404,7 +407,7 @@
       <div>
         <h3 class="text-lg font-extrabold text-white">Clear Completed Orders?</h3>
         <p class="text-sm text-gray-400 mt-1">
-          This will permanently delete all <strong class="text-white">Completed</strong> orders from the sales log. Active orders will remain intact.
+          This will permanently delete all <strong class="text-white">Completed</strong> orders from Firebase and the sales log. Active orders will remain intact.
         </p>
       </div>
       <div class="flex items-center gap-2.5">
@@ -420,7 +423,7 @@
       <div>
         <h3 class="text-lg font-extrabold text-white">Reset Default Menu?</h3>
         <p class="text-sm text-gray-400 mt-1">
-          This will restore the original <strong class="text-gold-400">Tri Murti Fast Food Centre</strong> menu and prices, overwriting any custom edits.
+          This will restore the original <strong class="text-gold-400">Tri Murti Fast Food Centre</strong> menu and prices in Firebase, overwriting any custom edits.
         </p>
       </div>
       <div class="flex items-center gap-2.5">
@@ -435,8 +438,19 @@
 
   <!-- ==================== ADMIN APPLICATION SCRIPT ==================== -->
   <script>
+    // Firebase Configuration (trimurti-pos)
+    const firebaseConfig = {
+      apiKey: "AIzaSyBdEmv6_wPv5m8oDy2VsaLRoKoVxQ8Wu9I",
+      authDomain: "trimurti-pos.firebaseapp.com",
+      databaseURL: "https://trimurti-pos-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "trimurti-pos",
+      storageBucket: "trimurti-pos.firebasestorage.app"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
     const ORDERS_STORAGE_KEY = 'trimurti_orders';
-    const MENU_STORAGE_KEY = 'trimurti_menu_v3'; // Matches index.html exactly
+    const MENU_STORAGE_KEY = 'trimurti_menu_v3';
 
     const MENU_CATEGORIES = [
       'Tea',
@@ -456,7 +470,7 @@
       'Lunch Thali'
     ];
 
-    // Complete default menu for Tri Murti Fast Food Centre (matching index.html structure)
+    // Complete default menu for Tri Murti Fast Food Centre
     function getDefaultMenu() {
       return [
         // Tea
@@ -569,100 +583,47 @@
       ];
     }
 
-    // Pre-loaded sample orders if 'trimurti_orders' is empty
-    function getSampleOrders() {
-      const now = Date.now();
-      const fmt = (ms) => new Date(ms).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
-      return [
-        {
-          orderId: 'TM-2026-1042',
-          tableNumber: 3,
-          timestamp: now - 3 * 60 * 1000,
-          dateStr: fmt(now - 3 * 60 * 1000),
-          paymentStatus: 'PAID',
-          paymentLabel: 'PAID ONLINE (UPI)',
-          items: [
-            { name: 'Chicken Fried Rice', size: 'F', price: 140, qty: 1 },
-            { name: 'Chilli Chicken Gravy', size: 'H', price: 100, qty: 1 },
-            { name: 'Egg Chicken Roll', size: '', price: 70, qty: 2 }
-          ],
-          total: 380,
-          status: 'Pending'
-        },
-        {
-          orderId: 'TM-2026-1041',
-          tableNumber: 5,
-          timestamp: now - 12 * 60 * 1000,
-          dateStr: fmt(now - 12 * 60 * 1000),
-          paymentStatus: 'COUNTER',
-          paymentLabel: 'PAY AT COUNTER',
-          items: [
-            { name: 'Lachha with Chilli Chicken', size: '', price: 150, qty: 2 },
-            { name: 'Chicken Momo (6 Pcs.)', size: '', price: 50, qty: 1 }
-          ],
-          total: 350,
-          status: 'Preparing'
-        }
-      ];
-    }
-
     // App State
     let orders = [];
     let menuItems = [];
     let menuSearchQuery = '';
     let selectedMenuCategory = 'All';
 
-    // Storage Helpers
-    function loadOrders({ seedIfEmpty = false } = {}) {
-      try {
-        const raw = localStorage.getItem(ORDERS_STORAGE_KEY);
-        if (!raw) {
-          if (seedIfEmpty) {
-            orders = getSampleOrders();
-            saveOrders();
-          } else {
-            orders = [];
-          }
-          return;
-        }
-        const parsed = JSON.parse(raw);
-        orders = Array.isArray(parsed) ? parsed : [];
-      } catch (e) {
-        console.error('Error loading orders:', e);
-        orders = [];
-      }
-    }
+    // ==================== FIREBASE REALTIME LISTENERS ====================
+    db.ref('orders').on('value', (snapshot) => {
+      const data = snapshot.val();
+      orders = data
+        ? Object.values(data).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+        : [];
+      localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
+      updateSalesStats();
+      renderSalesTable();
+    });
 
-    function saveOrders() {
-      try {
-        localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
-      } catch (e) {
-        console.error('Error saving orders:', e);
-      }
-    }
-
-    function loadMenu() {
-      try {
-        const raw = localStorage.getItem(MENU_STORAGE_KEY);
-        if (!raw) {
-          menuItems = getDefaultMenu();
-          saveMenu();
-          return;
-        }
-        const parsed = JSON.parse(raw);
-        menuItems = Array.isArray(parsed) && parsed.length > 0 ? parsed : getDefaultMenu();
-      } catch (e) {
-        console.error('Error loading menu:', e);
+    db.ref('menu').on('value', (snapshot) => {
+      const data = snapshot.val();
+      if (data) {
+        menuItems = Array.isArray(data) ? data : Object.values(data);
+        localStorage.setItem(MENU_STORAGE_KEY, JSON.stringify(menuItems));
+      } else {
+        // Seed Firebase with default menu if empty
         menuItems = getDefaultMenu();
+        saveMenu();
       }
+      renderMenuManagerTable();
+    });
+
+    // Save helpers (writes directly to Firebase + local cache)
+    function saveOrders() {
+      const map = {};
+      orders.forEach(o => { map[o.orderId] = o; });
+      db.ref('orders').set(map);
+      localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
     }
 
     function saveMenu() {
-      try {
-        localStorage.setItem(MENU_STORAGE_KEY, JSON.stringify(menuItems));
-      } catch (e) {
-        console.error('Error saving menu:', e);
-      }
+      db.ref('menu').set(menuItems);
+      localStorage.setItem(MENU_STORAGE_KEY, JSON.stringify(menuItems));
     }
 
     // UI Helpers
@@ -775,8 +736,9 @@
 
       tbody.innerHTML = filtered.map(o => {
         const isOnline = o.paymentStatus === 'PAID';
+        const utrText = o.txnId && o.txnId !== 'UPI_TO_VERIFY' ? ` • ${o.txnId}` : '';
         const payBadge = isOnline
-          ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">● Online Paid</span>`
+          ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">● Online Paid${utrText}</span>`
           : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">● Cash / Counter</span>`;
 
         const itemsList = (o.items || []).map(i => {
@@ -858,8 +820,6 @@
       orders = orders.filter(o => o.status !== 'Completed');
       saveOrders();
       closeClearCompletedModal();
-      updateSalesStats();
-      renderSalesTable();
       showToast('Completed orders cleared');
     }
 
@@ -1021,7 +981,7 @@
       }
 
       saveMenu();
-      showToast(`Saved "${menuItems[idx].name}"`);
+      showToast(`Saved "${menuItems[idx].name}" to Firebase`);
     }
 
     function toggleItemStock(id, isInStock) {
@@ -1029,7 +989,6 @@
       if (idx === -1) return;
       menuItems[idx].inStock = isInStock;
       saveMenu();
-      renderMenuManagerTable();
       showToast(`${menuItems[idx].name}: ${isInStock ? 'In Stock' : 'Out of Stock'}`);
     }
 
@@ -1038,7 +997,6 @@
       if (!item) return;
       menuItems = menuItems.filter(m => m.id !== id);
       saveMenu();
-      renderMenuManagerTable();
       showToast(`Deleted "${item.name}"`);
     }
 
@@ -1083,8 +1041,7 @@
       saveMenu();
       e.target.reset();
       closeAddItemModal();
-      renderMenuManagerTable();
-      showToast(`Added "${name}" to menu`);
+      showToast(`Added "${name}" to Firebase menu`);
     }
 
     // Reset Default Menu Modal
@@ -1104,32 +1061,13 @@
       document.getElementById('menu-search-input').value = '';
       menuSearchQuery = '';
       renderCategoryPills();
-      renderMenuManagerTable();
-      showToast('Default Tri Murti menu restored');
+      showToast('Default Tri Murti menu restored to Firebase');
     }
-
-    // Real-time cross-tab sync
-    window.addEventListener('storage', (e) => {
-      if (e.key === ORDERS_STORAGE_KEY) {
-        loadOrders({ seedIfEmpty: false });
-        updateSalesStats();
-        renderSalesTable();
-        showToast('Live order log updated');
-      } else if (e.key === MENU_STORAGE_KEY) {
-        loadMenu();
-        renderMenuManagerTable();
-      }
-    });
 
     // Boot
     window.addEventListener('DOMContentLoaded', () => {
-      loadOrders({ seedIfEmpty: true });
-      loadMenu();
       populateAddModalCategories();
       renderCategoryPills();
-      updateSalesStats();
-      renderSalesTable();
-      renderMenuManagerTable();
       updateClock();
       setInterval(updateClock, 1000);
     });
