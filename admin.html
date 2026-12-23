@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tri Murti Fast Food Centre — Owner Admin Panel</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#09090B',
+            surface: '#111216',
+            card: '#181A20',
+            borderDark: '#262934',
+            gold: {
+              400: '#FBBF24',
+              500: '#F59E0B',
+              600: '#D97706',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Custom toggle switch */
+    .toggle-checkbox:checked + .toggle-label {
+      background-color: #10B981;
+    }
+    .toggle-checkbox:checked + .toggle-label .toggle-dot {
+      transform: translateX(1.25rem);
+    }
+
+    /* Clean print styling for Day-End Report */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #111827 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      .print-card {
+        background: #ffffff !important;
+        border: 1px solid #d1d5db !important;
+        color: #111827 !important;
+        box-shadow: none !important;
+      }
+      .print-table th, .print-table td {
+        color: #111827 !important;
+        border-color: #e5e7eb !important;
+      }
+      .print-text-dark {
+        color: #111827 !important;
+      }
+    }
+    .print-only {
+      display: none;
+    }
+  </style>
+</head>
+<body class="bg-obsidian text-gray-100 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- ==================== STICKY HEADER ==================== -->
+  <header class="no-print sticky top-0 z-40 bg-surface/95 backdrop-blur border-b border-borderDark shadow-2xl">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-gold-400 to-gold-600 text-obsidian font-black flex items-center justify-center text-sm shadow-lg shrink-0">
+          TM
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-white truncate">
+            Tri Murti Fast Food Centre <span class="text-gold-400">— Owner Admin Panel</span>
+          </h1>
+          <p class="text-[11px] text-gray-400 truncate">
+            Malandighi, Durgapur • Live Sales &amp; Menu Control • <span id="live-clock" class="font-mono text-gold-400">--:--:--</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick Navigation Note & Primary Tabs -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="hidden lg:inline-flex items-center gap-1.5 text-[11px] text-gray-400 bg-card border border-borderDark px-2.5 py-1.5 rounded-lg">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          Synced with <code class="font-mono text-gray-200">index.html</code> &amp; <code class="font-mono text-gray-200">kitchen.html</code>
+        </span>
+
+        <nav class="flex items-center bg-obsidian p-1 rounded-xl border border-borderDark">
+          <button
+            id="tab-btn-sales"
+            onclick="switchTab('sales')"
+            class="px-3.5 py-2 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 bg-gold-500 text-obsidian shadow"
+          >
+            <span>📊</span>
+            <span>Sales &amp; Day-End Report</span>
+          </button>
+          <button
+            id="tab-btn-menu"
+            onclick="switchTab('menu')"
+            class="px-3.5 py-2 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 text-gray-300 hover:text-white"
+          >
+            <span>📝</span>
+            <span>Menu &amp; Price Manager</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Print-Only Header for Day-End Report -->
+  <div class="print-only px-6 pt-6 pb-4 border-b border-gray-300 mb-4">
+    <h1 class="text-2xl font-black text-gray-900">Tri Murti Fast Food Centre — Day-End Sales Report</h1>
+    <p class="text-sm text-gray-600 mt-1">Malandighi, Durgapur - 713212 • Ph: 8918024497 / 8640959623 / 7319262726</p>
+    <p class="text-xs text-gray-500 mt-1">Printed on: <span id="print-timestamp">-</span></p>
+  </div>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1">
+
+    <!-- ==================== TAB 1: SALES & DAY-END REPORT ==================== -->
+    <section id="section-sales" class="space-y-6">
+      <!-- Top Summary Stat Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <!-- Total Revenue -->
+        <div class="print-card bg-card rounded-2xl p-4 sm:p-5 border border-gold-500/40 shadow-lg">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-gold-400 print-text-dark">Total Revenue</span>
+            <span class="w-8 h-8 rounded-lg bg-gold-500/15 text-gold-400 flex items-center justify-center font-bold no-print">₹</span>
+          </div>
+          <div class="text-2xl sm:text-3xl font-black text-white print-text-dark mt-2 font-mono">₹<span id="stat-total-revenue">0</span></div>
+          <div class="text-[11px] text-gray-400 mt-1">All recorded orders</div>
+        </div>
+
+        <!-- Total Orders -->
+        <div class="print-card bg-card rounded-2xl p-4 sm:p-5 border border-borderDark shadow-lg">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-gray-300 print-text-dark">Total Orders</span>
+            <span class="w-8 h-8 rounded-lg bg-white/5 text-gray-300 flex items-center justify-center no-print">🧾</span>
+          </div>
+          <div id="stat-total-orders" class="text-2xl sm:text-3xl font-black text-white print-text-dark mt-2 font-mono">0</div>
+          <div class="text-[11px] text-gray-400 mt-1">Completed: <span id="stat-completed-count" class="text-emerald-400 font-semibold">0</span></div>
+        </div>
+
+        <!-- Online Paid -->
+        <div class="print-card bg-card rounded-2xl p-4 sm:p-5 border border-emerald-500/40 shadow-lg">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 print-text-dark">Online Paid</span>
+            <span class="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center no-print">📱</span>
+          </div>
+          <div class="text-2xl sm:text-3xl font-black text-emerald-400 print-text-dark mt-2 font-mono">₹<span id="stat-online-revenue">0</span></div>
+          <div class="text-[11px] text-gray-400 mt-1"><span id="stat-online-count">0</span> UPI / Card orders</div>
+        </div>
+
+        <!-- Pay at Counter / Cash -->
+        <div class="print-card bg-card rounded-2xl p-4 sm:p-5 border border-amber-500/40 shadow-lg">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-400 print-text-dark">Pay at Counter / Cash</span>
+            <span class="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center no-print">💵</span>
+          </div>
+          <div class="text-2xl sm:text-3xl font-black text-amber-400 print-text-dark mt-2 font-mono">₹<span id="stat-cash-revenue">0</span></div>
+          <div class="text-[11px] text-gray-400 mt-1"><span id="stat-cash-count">0</span> counter orders</div>
+        </div>
+      </div>
+
+      <!-- Controls, Filters & Action Buttons -->
+      <div class="no-print bg-card rounded-2xl p-4 border border-borderDark flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <!-- Status Filter -->
+          <div class="flex items-center gap-2">
+            <label for="filter-order-status" class="text-xs font-bold text-gray-400 uppercase">Status</label>
+            <select
+              id="filter-order-status"
+              onchange="renderSalesTable()"
+              class="bg-obsidian border border-borderDark text-white text-xs font-semibold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-gold-500"
+            >
+              <option value="All">All Statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="Preparing">Preparing</option>
+              <option value="Ready">Ready</option>
+              <option value="Completed">Completed</option>
+            </select>
+          </div>
+
+          <!-- Payment Filter -->
+          <div class="flex items-center gap-2">
+            <label for="filter-payment-type" class="text-xs font-bold text-gray-400 uppercase">Payment</label>
+            <select
+              id="filter-payment-type"
+              onchange="renderSalesTable()"
+              class="bg-obsidian border border-borderDark text-white text-xs font-semibold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-gold-500"
+            >
+              <option value="All">All Payments</option>
+              <option value="Online">Online Paid</option>
+              <option value="Cash">Pay at Counter / Cash</option>
+            </select>
+          </div>
+
+          <span class="text-xs text-gray-400">
+            Showing <strong id="sales-showing-count" class="text-white">0</strong> orders
+          </span>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            onclick="printDayEndReport()"
+            class="px-3.5 py-2 rounded-xl bg-white hover:bg-gray-200 text-obsidian font-extrabold text-xs transition flex items-center gap-1.5 shadow"
+          >
+            <span>🖨️</span>
+            <span>Print Day-End Report</span>
+          </button>
+          <button
+            onclick="exportOrdersCSV()"
+            class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition flex items-center gap-1.5 shadow"
+          >
+            <span>⬇️</span>
+            <span>Export CSV</span>
+          </button>
+          <button
+            onclick="openClearCompletedModal()"
+            class="px-3.5 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/40 font-extrabold text-xs transition flex items-center gap-1.5"
+          >
+            <span>🗑️</span>
+            <span>Clear Completed Orders</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Order History Table -->
+      <div class="print-card bg-card rounded-2xl border border-borderDark overflow-hidden shadow-xl">
+        <div class="overflow-x-auto">
+          <table class="print-table w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-obsidian/80 border-b border-borderDark text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                <th class="py-3.5 px-4">Order ID</th>
+                <th class="py-3.5 px-4">Time</th>
+                <th class="py-3.5 px-4">Table</th>
+                <th class="py-3.5 px-4 min-w-[240px]">Items (Size &amp; Qty)</th>
+                <th class="py-3.5 px-4 text-right">Total (₹)</th>
+                <th class="py-3.5 px-4">Payment Mode</th>
+                <th class="py-3.5 px-4">Order Status</th>
+              </tr>
+            </thead>
+            <tbody id="sales-table-body" class="divide-y divide-borderDark text-sm"></tbody>
+          </table>
+        </div>
+
+        <!-- Empty Sales State -->
+        <div id="sales-empty-state" class="hidden py-14 text-center px-4">
+          <div class="text-4xl mb-2">📭</div>
+          <h3 class="text-base font-bold text-white">No matching orders found</h3>
+          <p class="text-xs text-gray-400 mt-1">Adjust your status or payment filters, or wait for new orders from the table QR menu.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: MENU & PRICE MANAGER ==================== -->
+    <section id="section-menu" class="hidden space-y-5">
+      <!-- Toolbar -->
+      <div class="bg-card rounded-2xl p-4 border border-borderDark space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <!-- Search -->
+          <div class="relative flex-1 max-w-md">
+            <svg class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+            </svg>
+            <input
+              id="menu-search-input"
+              type="text"
+              placeholder="Search dish name or category..."
+              oninput="handleMenuSearch(this.value)"
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-obsidian border border-borderDark text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-gold-500"
+            />
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              onclick="openAddItemModal()"
+              class="px-4 py-2.5 rounded-xl bg-gold-500 hover:bg-gold-400 text-obsidian font-extrabold text-xs transition flex items-center gap-1.5 shadow-lg"
+            >
+              <span>+</span>
+              <span>Add New Item</span>
+            </button>
+            <button
+              onclick="openResetMenuModal()"
+              class="px-3.5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 border border-borderDark font-bold text-xs transition flex items-center gap-1.5"
+            >
+              <span>↺</span>
+              <span>Reset Default Menu</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Category Filter Pills -->
+        <div id="menu-category-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+      </div>
+
+      <!-- Menu Count Info -->
+      <div class="flex items-center justify-between px-1 text-xs text-gray-400">
+        <span>Showing <strong id="menu-showing-count" class="text-white">0</strong> dishes</span>
+        <span>Changes save to <code class="font-mono text-gold-400">trimurti_menu_v3</code></span>
+      </div>
+
+      <!-- Menu Manager Table -->
+      <div class="bg-card rounded-2xl border border-borderDark overflow-hidden shadow-xl">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-obsidian/80 border-b border-borderDark text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                <th class="py-3.5 px-4 min-w-[200px]">Dish Name &amp; Category</th>
+                <th class="py-3.5 px-4 w-36">Full / Single (₹)</th>
+                <th class="py-3.5 px-4 w-36">Half Price (₹)</th>
+                <th class="py-3.5 px-4 w-36">Stock Status</th>
+                <th class="py-3.5 px-4 text-right w-40">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="menu-table-body" class="divide-y divide-borderDark text-sm"></tbody>
+          </table>
+        </div>
+
+        <!-- Empty Menu State -->
+        <div id="menu-empty-state" class="hidden py-14 text-center px-4">
+          <div class="text-4xl mb-2">🍽️</div>
+          <h3 class="text-base font-bold text-white">No dishes match your search</h3>
+          <p class="text-xs text-gray-400 mt-1">Try another keyword or select "All" categories.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== ADD NEW ITEM MODAL ==================== -->
+  <div id="add-item-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-card border border-borderDark rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+      <div class="bg-obsidian px-5 py-4 border-b border-borderDark flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-gold-400">Add New Menu Item</h3>
+        <button onclick="closeAddItemModal()" class="text-gray-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <form onsubmit="submitNewItem(event)" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-gray-300 mb-1.5">Dish Name *</label>
+          <input id="new-item-name" type="text" required placeholder="e.g., Paneer Chilli Dry" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-borderDark text-sm text-white focus:outline-none focus:ring-2 focus:ring-gold-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-300 mb-1.5">Category *</label>
+            <select id="new-item-category" required class="w-full px-3 py-2.5 rounded-xl bg-obsidian border border-borderDark text-sm text-white focus:outline-none focus:ring-2 focus:ring-gold-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-300 mb-1.5">Type *</label>
+            <select id="new-item-veg" class="w-full px-3 py-2.5 rounded-xl bg-obsidian border border-borderDark text-sm text-white focus:outline-none focus:ring-2 focus:ring-gold-500">
+              <option value="true">Veg</option>
+              <option value="false">Non-Veg</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-300 mb-1.5">Full / Single Price (₹) *</label>
+            <input id="new-item-full" type="number" min="1" required placeholder="150" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-borderDark text-sm text-white font-mono focus:outline-none focus:ring-2 focus:ring-gold-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-300 mb-1.5">Half Price (₹) <span class="text-gray-500 font-normal">(Optional)</span></label>
+            <input id="new-item-half" type="number" min="1" placeholder="80" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-borderDark text-sm text-white font-mono focus:outline-none focus:ring-2 focus:ring-gold-500" />
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 pt-2">
+          <button type="button" onclick="closeAddItemModal()" class="flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 font-bold text-sm transition">
+            Cancel
+          </button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-gold-500 hover:bg-gold-400 text-obsidian font-extrabold text-sm transition shadow">
+            Add Dish
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== CLEAR COMPLETED ORDERS MODAL ==================== -->
+  <div id="clear-completed-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+    <div class="bg-card border border-borderDark rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <div>
+        <h3 class="text-lg font-extrabold text-white">Clear Completed Orders?</h3>
+        <p class="text-sm text-gray-400 mt-1">
+          This will permanently delete all <strong class="text-white">Completed</strong> orders from the sales log. Active orders will remain intact.
+        </p>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <button onclick="closeClearCompletedModal()" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-gray-200 font-bold text-sm transition">Cancel</button>
+        <button onclick="confirmClearCompleted()" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm transition">Yes, Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== RESET DEFAULT MENU MODAL ==================== -->
+  <div id="reset-menu-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+    <div class="bg-card border border-borderDark rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <div>
+        <h3 class="text-lg font-extrabold text-white">Reset Default Menu?</h3>
+        <p class="text-sm text-gray-400 mt-1">
+          This will restore the original <strong class="text-gold-400">Tri Murti Fast Food Centre</strong> menu and prices, overwriting any custom edits.
+        </p>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <button onclick="closeResetMenuModal()" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-gray-200 font-bold text-sm transition">Cancel</button>
+        <button onclick="confirmResetMenu()" class="flex-1 py-2.5 rounded-xl bg-gold-500 hover:bg-gold-400 text-obsidian font-extrabold text-sm transition">Reset Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="no-print hidden fixed bottom-5 right-5 z-50 bg-emerald-500 text-obsidian px-4 py-2.5 rounded-xl shadow-2xl text-xs font-extrabold tracking-wide"></div>
+
+  <!-- ==================== ADMIN APPLICATION SCRIPT ==================== -->
+  <script>
+    const ORDERS_STORAGE_KEY = 'trimurti_orders';
+    const MENU_STORAGE_KEY = 'trimurti_menu_v3'; // Matches index.html exactly
+
+    const MENU_CATEGORIES = [
+      'Tea',
+      'Roll',
+      'Starters (Veg)',
+      'Starters (Non Veg)',
+      'Noodles',
+      'Bread',
+      'Rice',
+      'Chinese (Veg Main Course)',
+      'Chinese (Non Veg Main Course)',
+      'Indian (Veg Main Course)',
+      'Indian (Non Veg Main Course)',
+      'Tandoor',
+      'Combo',
+      'Momo',
+      'Lunch Thali'
+    ];
+
+    // Complete default menu for Tri Murti Fast Food Centre (matching index.html structure)
+    function getDefaultMenu() {
+      return [
+        // Tea
+        { id: 'tea-1', category: 'Tea', name: 'Tea', isVeg: true, fullPrice: 20, halfPrice: 10, inStock: true },
+
+        // Roll
+        { id: 'roll-1', category: 'Roll', name: 'Egg Roll', isVeg: false, price: 35, inStock: true },
+        { id: 'roll-2', category: 'Roll', name: 'Chicken Roll', isVeg: false, price: 60, inStock: true },
+        { id: 'roll-3', category: 'Roll', name: 'Egg Chicken Roll', isVeg: false, price: 70, inStock: true },
+        { id: 'roll-4', category: 'Roll', name: 'Paneer Roll', isVeg: true, price: 60, inStock: true },
+        { id: 'roll-5', category: 'Roll', name: 'Egg Paneer Roll', isVeg: false, price: 70, inStock: true },
+
+        // Starters (Veg)
+        { id: 'sv-1', category: 'Starters (Veg)', name: 'Crispy Chili Baby Corn', isVeg: true, price: 150, inStock: true },
+        { id: 'sv-2', category: 'Starters (Veg)', name: 'Mushroom Salt N Paper', isVeg: true, price: 200, inStock: true },
+        { id: 'sv-3', category: 'Starters (Veg)', name: 'Paneer 65 (8 Pcs.)', isVeg: true, price: 180, inStock: true },
+        { id: 'sv-4', category: 'Starters (Veg)', name: 'French Fry', isVeg: true, price: 70, inStock: true },
+
+        // Starters (Non Veg)
+        { id: 'sn-1', category: 'Starters (Non Veg)', name: 'Chicken Pakora (1 Pc.)', isVeg: false, price: 10, inStock: true },
+        { id: 'sn-2', category: 'Starters (Non Veg)', name: 'Chicken Pakora (8 Pcs.)', isVeg: false, price: 80, inStock: true },
+        { id: 'sn-3', category: 'Starters (Non Veg)', name: 'Crispy Chicken', isVeg: false, price: 160, inStock: true },
+        { id: 'sn-4', category: 'Starters (Non Veg)', name: 'Chicken Lolypop (4/2 Pcs.)', isVeg: false, fullPrice: 140, halfPrice: 70, inStock: true },
+        { id: 'sn-5', category: 'Starters (Non Veg)', name: 'Chicken 65', isVeg: false, price: 200, inStock: true },
+
+        // Noodles
+        { id: 'nd-1', category: 'Noodles', name: 'Veg Noodles', isVeg: true, fullPrice: 40, halfPrice: 30, inStock: true },
+        { id: 'nd-2', category: 'Noodles', name: 'Schezwan Veg Noodles', isVeg: true, fullPrice: 70, halfPrice: 40, inStock: true },
+        { id: 'nd-3', category: 'Noodles', name: 'Egg Noodles', isVeg: false, fullPrice: 50, halfPrice: 35, inStock: true },
+        { id: 'nd-4', category: 'Noodles', name: 'Schezwan Egg Noodles', isVeg: false, fullPrice: 80, halfPrice: 50, inStock: true },
+        { id: 'nd-5', category: 'Noodles', name: 'Chicken Noodles', isVeg: false, fullPrice: 70, halfPrice: 40, inStock: true },
+        { id: 'nd-6', category: 'Noodles', name: 'Egg Chicken Noodles', isVeg: false, fullPrice: 80, halfPrice: 50, inStock: true },
+        { id: 'nd-7', category: 'Noodles', name: 'Schezwan Egg Chik. Noodles', isVeg: false, fullPrice: 110, halfPrice: 70, inStock: true },
+        { id: 'nd-8', category: 'Noodles', name: 'Schezwan Chicken Noodles', isVeg: false, fullPrice: 100, halfPrice: 60, inStock: true },
+
+        // Bread
+        { id: 'br-1', category: 'Bread', name: 'Laccha Paratha (1 Pc.)', isVeg: true, price: 20, inStock: true },
+
+        // Rice
+        { id: 'rc-1', category: 'Rice', name: 'Jeera Rice', isVeg: true, fullPrice: 100, halfPrice: 60, inStock: true },
+        { id: 'rc-2', category: 'Rice', name: 'Pulao', isVeg: true, fullPrice: 150, halfPrice: 80, inStock: true },
+        { id: 'rc-3', category: 'Rice', name: 'Veg Fried Rice', isVeg: true, fullPrice: 100, halfPrice: 60, inStock: true },
+        { id: 'rc-4', category: 'Rice', name: 'Egg Fried Rice', isVeg: false, fullPrice: 120, halfPrice: 70, inStock: true },
+        { id: 'rc-5', category: 'Rice', name: 'Egg Chiken Fried Rice', isVeg: false, fullPrice: 160, halfPrice: 100, inStock: true },
+        { id: 'rc-6', category: 'Rice', name: 'Chicken Fried Rice', isVeg: false, fullPrice: 140, halfPrice: 80, inStock: true },
+        { id: 'rc-7', category: 'Rice', name: 'Schezwan Rice', isVeg: true, fullPrice: 120, halfPrice: 80, inStock: true },
+        { id: 'rc-8', category: 'Rice', name: 'Egg Schezwan Rice', isVeg: false, fullPrice: 130, halfPrice: 90, inStock: true },
+        { id: 'rc-9', category: 'Rice', name: 'Egg Chicken Rice', isVeg: false, fullPrice: 170, halfPrice: 100, inStock: true },
+
+        // Chinese (Veg Main Course)
+        { id: 'cv-1', category: 'Chinese (Veg Main Course)', name: 'Chilli Paneer Gravy', isVeg: true, fullPrice: 180, halfPrice: 100, inStock: true },
+        { id: 'cv-2', category: 'Chinese (Veg Main Course)', name: 'Chilli Paneer Dry', isVeg: true, fullPrice: 180, halfPrice: 100, inStock: true },
+        { id: 'cv-3', category: 'Chinese (Veg Main Course)', name: 'Schezwan Paneer Gravy', isVeg: true, fullPrice: 200, halfPrice: 110, inStock: true },
+        { id: 'cv-4', category: 'Chinese (Veg Main Course)', name: 'Chilli Mushroom Gravy', isVeg: true, fullPrice: 200, halfPrice: 110, inStock: true },
+        { id: 'cv-5', category: 'Chinese (Veg Main Course)', name: 'Chilli Mushroom Dry', isVeg: true, fullPrice: 190, halfPrice: 100, inStock: true },
+
+        // Chinese (Non Veg Main Course)
+        { id: 'cn-1', category: 'Chinese (Non Veg Main Course)', name: 'Chilli Chicken Gravy', isVeg: false, fullPrice: 180, halfPrice: 100, inStock: true },
+        { id: 'cn-2', category: 'Chinese (Non Veg Main Course)', name: 'Schezwan Chicken Gravy', isVeg: false, fullPrice: 200, halfPrice: 110, inStock: true },
+        { id: 'cn-3', category: 'Chinese (Non Veg Main Course)', name: 'Schezwan Chicken Dry', isVeg: false, fullPrice: 190, halfPrice: 100, inStock: true },
+        { id: 'cn-4', category: 'Chinese (Non Veg Main Course)', name: 'Chicken Tikka Masala', isVeg: false, fullPrice: 200, halfPrice: 110, inStock: true },
+        { id: 'cn-5', category: 'Chinese (Non Veg Main Course)', name: 'Garlic Chicken Gravy', isVeg: false, fullPrice: 180, halfPrice: 100, inStock: true },
+
+        // Indian (Veg Main Course)
+        { id: 'iv-1', category: 'Indian (Veg Main Course)', name: 'Paneer Butter Masala', isVeg: true, fullPrice: 200, halfPrice: 110, inStock: true },
+        { id: 'iv-2', category: 'Indian (Veg Main Course)', name: 'Kadai Paneer', isVeg: true, fullPrice: 200, halfPrice: 110, inStock: true },
+        { id: 'iv-3', category: 'Indian (Veg Main Course)', name: 'Paneer Do Piyazaa', isVeg: true, fullPrice: 200, halfPrice: 110, inStock: true },
+        { id: 'iv-4', category: 'Indian (Veg Main Course)', name: 'Mix Veg', isVeg: true, fullPrice: 80, halfPrice: 50, inStock: true },
+        { id: 'iv-5', category: 'Indian (Veg Main Course)', name: 'Dal Fry', isVeg: true, fullPrice: 80, halfPrice: 50, inStock: true },
+
+        // Indian (Non Veg Main Course)
+        { id: 'in-1', category: 'Indian (Non Veg Main Course)', name: 'Chicken Kasa (1 Pc.)', isVeg: false, price: 45, inStock: true },
+        { id: 'in-2', category: 'Indian (Non Veg Main Course)', name: 'Chicken Chap (1 Pc.)', isVeg: false, price: 60, inStock: true },
+        { id: 'in-3', category: 'Indian (Non Veg Main Course)', name: 'Chicken Do-Pyaza', isVeg: false, fullPrice: 180, halfPrice: 100, inStock: true },
+        { id: 'in-4', category: 'Indian (Non Veg Main Course)', name: 'Plain Tadka', isVeg: true, fullPrice: 70, halfPrice: 40, inStock: true },
+        { id: 'in-5', category: 'Indian (Non Veg Main Course)', name: 'Egg Tadka', isVeg: false, fullPrice: 80, halfPrice: 50, inStock: true },
+        { id: 'in-6', category: 'Indian (Non Veg Main Course)', name: 'Chicken Bharta', isVeg: false, fullPrice: 180, halfPrice: 100, inStock: true },
+
+        // Tandoor
+        { id: 'td-1', category: 'Tandoor', name: 'Tandoori Roti (1 Pc.)', isVeg: true, price: 30, inStock: true },
+        { id: 'td-2', category: 'Tandoor', name: 'Butter Tandoor Roti (1 Pc.)', isVeg: true, price: 40, inStock: true },
+        { id: 'td-3', category: 'Tandoor', name: 'Naan (1 Pc.)', isVeg: true, price: 40, inStock: true },
+        { id: 'td-4', category: 'Tandoor', name: 'Butter Naan (1 Pc.)', isVeg: true, price: 60, inStock: true },
+        { id: 'td-5', category: 'Tandoor', name: 'Garlic Naan (1 Pc.)', isVeg: true, price: 60, inStock: true },
+        { id: 'td-6', category: 'Tandoor', name: 'Butter Garlic Naan (1 Pc.)', isVeg: true, price: 70, inStock: true },
+
+        // Combo
+        { id: 'cb-1', category: 'Combo', name: 'Lachha with Chilli Chicken', isVeg: false, price: 150, inStock: true },
+        { id: 'cb-2', category: 'Combo', name: 'Lachha with Chilli Paneer', isVeg: true, price: 150, inStock: true },
+        { id: 'cb-3', category: 'Combo', name: 'Lachha with Paneer Butter Masala', isVeg: true, price: 150, inStock: true },
+        { id: 'cb-4', category: 'Combo', name: 'Lachha with Garlic Chicken', isVeg: false, price: 150, inStock: true },
+        { id: 'cb-5', category: 'Combo', name: 'Lachha with Chicken Do-Pyaza', isVeg: false, price: 150, inStock: true },
+        { id: 'cb-6', category: 'Combo', name: 'Lachha with Chicken Kasa', isVeg: false, price: 140, inStock: true },
+        { id: 'cb-7', category: 'Combo', name: 'Lachha with Chicken Chap', isVeg: false, price: 170, inStock: true },
+        { id: 'cb-8', category: 'Combo', name: 'Fried Rice with Chilli Chicken', isVeg: false, price: 150, inStock: true },
+        { id: 'cb-9', category: 'Combo', name: 'Fried Rice with Chilli Paneer', isVeg: true, price: 150, inStock: true },
+        { id: 'cb-10', category: 'Combo', name: 'Pulao with Chicken Kasa', isVeg: false, price: 160, inStock: true },
+        { id: 'cb-11', category: 'Combo', name: 'Pulao with Chicken Chap', isVeg: false, price: 190, inStock: true },
+        { id: 'cb-12', category: 'Combo', name: 'Pulao with Chicken Do-Pyaza', isVeg: false, price: 170, inStock: true },
+
+        // Momo
+        { id: 'mm-1', category: 'Momo', name: 'Chicken Momo (6 Pcs.)', isVeg: false, price: 50, inStock: true },
+        { id: 'mm-2', category: 'Momo', name: 'Veg Momo (6 Pcs.)', isVeg: true, price: 50, inStock: true },
+
+        // Lunch Thali
+        { id: 'th-1', category: 'Lunch Thali', name: 'Veg Thali', desc: 'Dal + Vaja + Sabji + Rice', isVeg: true, price: 40, inStock: true },
+        { id: 'th-2', category: 'Lunch Thali', name: 'Fish Thali', desc: 'Dal + Vaja + Sabji + Rice + Fish', isVeg: false, price: 70, inStock: true },
+        { id: 'th-3', category: 'Lunch Thali', name: 'Egg Thali', desc: 'Dal + Vaja + Sabji + Rice + Egg', isVeg: false, price: 60, inStock: true },
+        { id: 'th-4', category: 'Lunch Thali', name: 'Chicken Thali', desc: 'Dal + Vaja + Sabji + Rice + Chicken', isVeg: false, price: 100, inStock: true },
+      ];
+    }
+
+    // Pre-loaded sample orders if 'trimurti_orders' is empty
+    function getSampleOrders() {
+      const now = Date.now();
+      const fmt = (ms) => new Date(ms).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+      return [
+        {
+          orderId: 'TM-2026-1042',
+          tableNumber: 3,
+          timestamp: now - 3 * 60 * 1000,
+          dateStr: fmt(now - 3 * 60 * 1000),
+          paymentStatus: 'PAID',
+          paymentLabel: 'PAID ONLINE (UPI)',
+          items: [
+            { name: 'Chicken Fried Rice', size: 'F', price: 140, qty: 1 },
+            { name: 'Chilli Chicken Gravy', size: 'H', price: 100, qty: 1 },
+            { name: 'Egg Chicken Roll', size: '', price: 70, qty: 2 }
+          ],
+          total: 380,
+          status: 'Pending'
+        },
+        {
+          orderId: 'TM-2026-1041',
+          tableNumber: 5,
+          timestamp: now - 12 * 60 * 1000,
+          dateStr: fmt(now - 12 * 60 * 1000),
+          paymentStatus: 'COUNTER',
+          paymentLabel: 'PAY AT COUNTER',
+          items: [
+            { name: 'Lachha with Chilli Chicken', size: '', price: 150, qty: 2 },
+            { name: 'Chicken Momo (6 Pcs.)', size: '', price: 50, qty: 1 }
+          ],
+          total: 350,
+          status: 'Preparing'
+        }
+      ];
+    }
+
+    // App State
+    let orders = [];
+    let menuItems = [];
+    let menuSearchQuery = '';
+    let selectedMenuCategory = 'All';
+
+    // Storage Helpers
+    function loadOrders({ seedIfEmpty = false } = {}) {
+      try {
+        const raw = localStorage.getItem(ORDERS_STORAGE_KEY);
+        if (!raw) {
+          if (seedIfEmpty) {
+            orders = getSampleOrders();
+            saveOrders();
+          } else {
+            orders = [];
+          }
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        orders = Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        console.error('Error loading orders:', e);
+        orders = [];
+      }
+    }
+
+    function saveOrders() {
+      try {
+        localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
+      } catch (e) {
+        console.error('Error saving orders:', e);
+      }
+    }
+
+    function loadMenu() {
+      try {
+        const raw = localStorage.getItem(MENU_STORAGE_KEY);
+        if (!raw) {
+          menuItems = getDefaultMenu();
+          saveMenu();
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        menuItems = Array.isArray(parsed) && parsed.length > 0 ? parsed : getDefaultMenu();
+      } catch (e) {
+        console.error('Error loading menu:', e);
+        menuItems = getDefaultMenu();
+      }
+    }
+
+    function saveMenu() {
+      try {
+        localStorage.setItem(MENU_STORAGE_KEY, JSON.stringify(menuItems));
+      } catch (e) {
+        console.error('Error saving menu:', e);
+      }
+    }
+
+    // UI Helpers
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `no-print fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-extrabold tracking-wide ${
+        isError ? 'bg-red-600 text-white' : 'bg-emerald-500 text-obsidian'
+      }`;
+      el.classList.remove('hidden');
+      clearTimeout(window.__adminToast);
+      window.__adminToast = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('live-clock').textContent = now.toLocaleTimeString('en-IN', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
+      });
+    }
+
+    // Tab Switching
+    function switchTab(tab) {
+      const isSales = tab === 'sales';
+      document.getElementById('section-sales').classList.toggle('hidden', !isSales);
+      document.getElementById('section-menu').classList.toggle('hidden', isSales);
+
+      const salesBtn = document.getElementById('tab-btn-sales');
+      const menuBtn = document.getElementById('tab-btn-menu');
+
+      if (isSales) {
+        salesBtn.className = 'px-3.5 py-2 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 bg-gold-500 text-obsidian shadow';
+        menuBtn.className = 'px-3.5 py-2 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 text-gray-300 hover:text-white';
+      } else {
+        menuBtn.className = 'px-3.5 py-2 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 bg-gold-500 text-obsidian shadow';
+        salesBtn.className = 'px-3.5 py-2 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 text-gray-300 hover:text-white';
+      }
+    }
+
+    // ==================== SALES & DAY-END REPORT ====================
+    function updateSalesStats() {
+      let totalRevenue = 0;
+      let onlineRevenue = 0;
+      let onlineCount = 0;
+      let cashRevenue = 0;
+      let cashCount = 0;
+      let completedCount = 0;
+
+      orders.forEach(o => {
+        const amt = Number(o.total) || 0;
+        totalRevenue += amt;
+        if (o.paymentStatus === 'PAID') {
+          onlineRevenue += amt;
+          onlineCount++;
+        } else {
+          cashRevenue += amt;
+          cashCount++;
+        }
+        if (o.status === 'Completed') completedCount++;
+      });
+
+      document.getElementById('stat-total-revenue').textContent = totalRevenue.toLocaleString('en-IN');
+      document.getElementById('stat-total-orders').textContent = orders.length;
+      document.getElementById('stat-completed-count').textContent = completedCount;
+      document.getElementById('stat-online-revenue').textContent = onlineRevenue.toLocaleString('en-IN');
+      document.getElementById('stat-online-count').textContent = onlineCount;
+      document.getElementById('stat-cash-revenue').textContent = cashRevenue.toLocaleString('en-IN');
+      document.getElementById('stat-cash-count').textContent = cashCount;
+    }
+
+    function getFilteredOrders() {
+      const statusFilter = document.getElementById('filter-order-status').value;
+      const payFilter = document.getElementById('filter-payment-type').value;
+
+      return orders.filter(o => {
+        const matchesStatus = statusFilter === 'All' || o.status === statusFilter;
+        const isOnline = o.paymentStatus === 'PAID';
+        const matchesPay =
+          payFilter === 'All' ||
+          (payFilter === 'Online' && isOnline) ||
+          (payFilter === 'Cash' && !isOnline);
+        return matchesStatus && matchesPay;
+      });
+    }
+
+    function getOrderStatusBadge(status) {
+      const styles = {
+        Pending: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+        Preparing: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
+        Ready: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+        Completed: 'bg-slate-600/30 text-gray-300 border-slate-500/40'
+      };
+      const cls = styles[status] || styles.Pending;
+      return `<span class="inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${cls}">${status}</span>`;
+    }
+
+    function renderSalesTable() {
+      const tbody = document.getElementById('sales-table-body');
+      const empty = document.getElementById('sales-empty-state');
+      const filtered = getFilteredOrders();
+
+      document.getElementById('sales-showing-count').textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      tbody.innerHTML = filtered.map(o => {
+        const isOnline = o.paymentStatus === 'PAID';
+        const payBadge = isOnline
+          ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">● Online Paid</span>`
+          : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">● Cash / Counter</span>`;
+
+        const itemsList = (o.items || []).map(i => {
+          const sz = i.size === 'F' ? ' (Full)' : i.size === 'H' ? ' (Half)' : '';
+          return `<div class="text-xs text-gray-200 print-text-dark"><span class="font-mono text-gold-400 font-bold print-text-dark">${i.qty}×</span> ${i.name}${sz}</div>`;
+        }).join('');
+
+        return `
+          <tr class="hover:bg-white/[0.03] transition">
+            <td class="py-3.5 px-4 font-mono text-xs font-bold text-white print-text-dark whitespace-nowrap">${o.orderId}</td>
+            <td class="py-3.5 px-4 text-xs text-gray-400 whitespace-nowrap">${o.dateStr || '-'}</td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-lg bg-white/10 text-white font-bold text-xs print-text-dark">T-${o.tableNumber}</span>
+            </td>
+            <td class="py-3.5 px-4 space-y-0.5">${itemsList}</td>
+            <td class="py-3.5 px-4 text-right font-mono font-extrabold text-gold-400 print-text-dark whitespace-nowrap">₹${o.total}</td>
+            <td class="py-3.5 px-4 whitespace-nowrap">${payBadge}</td>
+            <td class="py-3.5 px-4 whitespace-nowrap">${getOrderStatusBadge(o.status)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function printDayEndReport() {
+      document.getElementById('print-timestamp').textContent = new Date().toLocaleString('en-IN', {
+        day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true
+      });
+      window.print();
+    }
+
+    function exportOrdersCSV() {
+      const filtered = getFilteredOrders();
+      if (filtered.length === 0) {
+        showToast('No orders to export', true);
+        return;
+      }
+
+      const headers = ['Order ID', 'Time', 'Table No.', 'Items', 'Total (INR)', 'Payment Mode', 'Status'];
+      const rows = filtered.map(o => {
+        const itemStr = (o.items || []).map(i => `${i.qty}x ${i.name}${i.size ? ` (${i.size})` : ''}`).join(' | ');
+        const payMode = o.paymentStatus === 'PAID' ? 'Online Paid' : 'Pay at Counter / Cash';
+        return [
+          o.orderId,
+          o.dateStr || '',
+          `Table ${o.tableNumber}`,
+          `"${itemStr.replace(/"/g, '""')}"`,
+          o.total,
+          payMode,
+          o.status
+        ].join(',');
+      });
+
+      const csvContent = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `trimurti-sales-report-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('CSV report downloaded');
+    }
+
+    function openClearCompletedModal() {
+      if (!orders.some(o => o.status === 'Completed')) {
+        showToast('No completed orders to clear', true);
+        return;
+      }
+      document.getElementById('clear-completed-modal').classList.remove('hidden');
+    }
+
+    function closeClearCompletedModal() {
+      document.getElementById('clear-completed-modal').classList.add('hidden');
+    }
+
+    function confirmClearCompleted() {
+      orders = orders.filter(o => o.status !== 'Completed');
+      saveOrders();
+      closeClearCompletedModal();
+      updateSalesStats();
+      renderSalesTable();
+      showToast('Completed orders cleared');
+    }
+
+    // ==================== MENU & PRICE MANAGER ====================
+    function renderCategoryPills() {
+      const pills = ['All', ...MENU_CATEGORIES];
+      document.getElementById('menu-category-pills').innerHTML = pills.map(cat => {
+        const active = cat === selectedMenuCategory;
+        const safeCat = cat.replace(/'/g, "\\'");
+        return `
+          <button
+            onclick="selectMenuCategory('${safeCat}')"
+            class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold border transition whitespace-nowrap ${
+              active
+                ? 'bg-gold-500 text-obsidian border-gold-400 shadow'
+                : 'bg-obsidian text-gray-300 border-borderDark hover:bg-white/10'
+            }"
+          >${cat}</button>
+        `;
+      }).join('');
+    }
+
+    function populateAddModalCategories() {
+      document.getElementById('new-item-category').innerHTML = MENU_CATEGORIES
+        .map(cat => `<option value="${cat}">${cat}</option>`).join('');
+    }
+
+    function selectMenuCategory(cat) {
+      selectedMenuCategory = cat;
+      renderCategoryPills();
+      renderMenuManagerTable();
+    }
+
+    function handleMenuSearch(val) {
+      menuSearchQuery = val.trim().toLowerCase();
+      renderMenuManagerTable();
+    }
+
+    function renderMenuManagerTable() {
+      const tbody = document.getElementById('menu-table-body');
+      const empty = document.getElementById('menu-empty-state');
+
+      const filtered = menuItems.filter(item => {
+        const matchesCat = selectedMenuCategory === 'All' || item.category === selectedMenuCategory;
+        const matchesSearch = !menuSearchQuery ||
+          item.name.toLowerCase().includes(menuSearchQuery) ||
+          item.category.toLowerCase().includes(menuSearchQuery);
+        return matchesCat && matchesSearch;
+      });
+
+      document.getElementById('menu-showing-count').textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      tbody.innerHTML = filtered.map(item => {
+        const vegBadge = item.isVeg
+          ? `<span class="w-3 h-3 rounded-sm border border-emerald-500 inline-flex items-center justify-center shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span></span>`
+          : `<span class="w-3 h-3 rounded-sm border border-red-500 inline-flex items-center justify-center shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-red-500"></span></span>`;
+
+        const isChecked = item.inStock !== false ? 'checked' : '';
+        const hasHalf = item.halfPrice !== null && item.halfPrice !== undefined && Number(item.halfPrice) > 0;
+        const displayFullPrice = item.fullPrice != null ? item.fullPrice : (item.price != null ? item.price : '');
+
+        return `
+          <tr class="hover:bg-white/[0.025] transition ${item.inStock === false ? 'opacity-65' : ''}">
+            <td class="py-3 px-4">
+              <div class="flex items-center gap-2">
+                ${vegBadge}
+                <span class="font-bold text-white text-sm">${item.name}</span>
+              </div>
+              <div class="text-[11px] text-gray-400 mt-0.5 pl-5">${item.category}</div>
+            </td>
+            <td class="py-3 px-4">
+              <div class="relative">
+                <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-500 font-mono">₹</span>
+                <input
+                  id="full-${item.id}"
+                  type="number"
+                  min="1"
+                  value="${displayFullPrice}"
+                  class="w-24 pl-6 pr-2 py-1.5 rounded-lg bg-obsidian border border-borderDark text-white font-mono text-xs font-bold focus:outline-none focus:ring-2 focus:ring-gold-500"
+                />
+              </div>
+            </td>
+            <td class="py-3 px-4">
+              <div class="relative">
+                <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-500 font-mono">₹</span>
+                <input
+                  id="half-${item.id}"
+                  type="number"
+                  min="1"
+                  placeholder="—"
+                  value="${hasHalf ? item.halfPrice : ''}"
+                  class="w-24 pl-6 pr-2 py-1.5 rounded-lg bg-obsidian border border-borderDark text-white font-mono text-xs font-bold placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-gold-500"
+                />
+              </div>
+            </td>
+            <td class="py-3 px-4">
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  class="toggle-checkbox sr-only"
+                  ${isChecked}
+                  onchange="toggleItemStock('${item.id}', this.checked)"
+                />
+                <div class="toggle-label w-10 h-5 bg-gray-600 rounded-full p-0.5 transition duration-200 flex items-center">
+                  <div class="toggle-dot w-4 h-4 bg-white rounded-full shadow transition duration-200"></div>
+                </div>
+                <span class="text-[11px] font-bold ${item.inStock !== false ? 'text-emerald-400' : 'text-red-400'}">
+                  ${item.inStock !== false ? 'In Stock' : 'Out'}
+                </span>
+              </label>
+            </td>
+            <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+              <button
+                onclick="saveMenuItem('${item.id}')"
+                class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition"
+              >
+                Save
+              </button>
+              <button
+                onclick="deleteMenuItem('${item.id}')"
+                class="px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/30 text-red-300 border border-red-500/30 font-bold text-xs transition"
+                title="Delete dish"
+              >
+                Delete
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function saveMenuItem(id) {
+      const idx = menuItems.findIndex(m => m.id === id);
+      if (idx === -1) return;
+
+      const fullVal = Number(document.getElementById(`full-${id}`).value);
+      const halfRaw = document.getElementById(`half-${id}`).value.trim();
+
+      if (!fullVal || fullVal <= 0) {
+        showToast('Enter a valid price', true);
+        return;
+      }
+
+      if (halfRaw !== '' && Number(halfRaw) > 0) {
+        menuItems[idx].fullPrice = fullVal;
+        menuItems[idx].halfPrice = Number(halfRaw);
+        delete menuItems[idx].price;
+      } else {
+        menuItems[idx].price = fullVal;
+        delete menuItems[idx].fullPrice;
+        delete menuItems[idx].halfPrice;
+      }
+
+      saveMenu();
+      showToast(`Saved "${menuItems[idx].name}"`);
+    }
+
+    function toggleItemStock(id, isInStock) {
+      const idx = menuItems.findIndex(m => m.id === id);
+      if (idx === -1) return;
+      menuItems[idx].inStock = isInStock;
+      saveMenu();
+      renderMenuManagerTable();
+      showToast(`${menuItems[idx].name}: ${isInStock ? 'In Stock' : 'Out of Stock'}`);
+    }
+
+    function deleteMenuItem(id) {
+      const item = menuItems.find(m => m.id === id);
+      if (!item) return;
+      menuItems = menuItems.filter(m => m.id !== id);
+      saveMenu();
+      renderMenuManagerTable();
+      showToast(`Deleted "${item.name}"`);
+    }
+
+    // Add New Item Modal
+    function openAddItemModal() {
+      document.getElementById('add-item-modal').classList.remove('hidden');
+    }
+
+    function closeAddItemModal() {
+      document.getElementById('add-item-modal').classList.add('hidden');
+    }
+
+    function submitNewItem(e) {
+      e.preventDefault();
+      const name = document.getElementById('new-item-name').value.trim();
+      const category = document.getElementById('new-item-category').value;
+      const isVeg = document.getElementById('new-item-veg').value === 'true';
+      const fullPrice = Number(document.getElementById('new-item-full').value);
+      const halfRaw = document.getElementById('new-item-half').value.trim();
+
+      if (!name || !fullPrice || fullPrice <= 0) {
+        showToast('Please enter valid item details', true);
+        return;
+      }
+
+      const newItem = {
+        id: 'custom-' + Date.now(),
+        category,
+        name,
+        isVeg,
+        inStock: true
+      };
+
+      if (halfRaw !== '' && Number(halfRaw) > 0) {
+        newItem.fullPrice = fullPrice;
+        newItem.halfPrice = Number(halfRaw);
+      } else {
+        newItem.price = fullPrice;
+      }
+
+      menuItems.unshift(newItem);
+      saveMenu();
+      e.target.reset();
+      closeAddItemModal();
+      renderMenuManagerTable();
+      showToast(`Added "${name}" to menu`);
+    }
+
+    // Reset Default Menu Modal
+    function openResetMenuModal() {
+      document.getElementById('reset-menu-modal').classList.remove('hidden');
+    }
+
+    function closeResetMenuModal() {
+      document.getElementById('reset-menu-modal').classList.add('hidden');
+    }
+
+    function confirmResetMenu() {
+      menuItems = getDefaultMenu();
+      saveMenu();
+      closeResetMenuModal();
+      selectedMenuCategory = 'All';
+      document.getElementById('menu-search-input').value = '';
+      menuSearchQuery = '';
+      renderCategoryPills();
+      renderMenuManagerTable();
+      showToast('Default Tri Murti menu restored');
+    }
+
+    // Real-time cross-tab sync
+    window.addEventListener('storage', (e) => {
+      if (e.key === ORDERS_STORAGE_KEY) {
+        loadOrders({ seedIfEmpty: false });
+        updateSalesStats();
+        renderSalesTable();
+        showToast('Live order log updated');
+      } else if (e.key === MENU_STORAGE_KEY) {
+        loadMenu();
+        renderMenuManagerTable();
+      }
+    });
+
+    // Boot
+    window.addEventListener('DOMContentLoaded', () => {
+      loadOrders({ seedIfEmpty: true });
+      loadMenu();
+      populateAddModalCategories();
+      renderCategoryPills();
+      updateSalesStats();
+      renderSalesTable();
+      renderMenuManagerTable();
+      updateClock();
+      setInterval(updateClock, 1000);
+    });
+  </script>
+</body>
+</html>

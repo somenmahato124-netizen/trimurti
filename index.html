@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tri Murti Fast Food Centre — QR Table Menu</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#1A0A0A',
+            maroon: {
+              900: '#3D0A0A',
+              800: '#641010',
+              700: '#8B1515',
+              600: '#A61C1C',
+            },
+            gold: {
+              400: '#F8CA56',
+              500: '#F5B82E',
+              600: '#D99B16',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Thermal receipt zigzag bottom edge */
+    .receipt-edge {
+      background-image: linear-gradient(135deg, #ffffff 50%, transparent 50%),
+                        linear-gradient(225deg, #ffffff 50%, transparent 50%);
+      background-position: bottom;
+      background-size: 16px 16px;
+      background-repeat: repeat-x;
+      height: 16px;
+    }
+
+    /* Print only the digital bill receipt */
+    @media print {
+      body * { visibility: hidden; }
+      #receipt-print-area, #receipt-print-area * { visibility: visible; }
+      #receipt-print-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        max-width: 400px;
+        margin: 0 auto;
+        box-shadow: none !important;
+        border: 1px solid #d1d5db !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-[#F6F2EE] text-gray-900 font-sans antialiased pb-36">
+
+  <!-- ==================== STICKY HEADER ==================== -->
+  <header class="sticky top-0 z-40 bg-obsidian text-white shadow-lg border-b border-gold-500/30">
+    <!-- Top Brand & Table Row -->
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-gold-500 truncate">
+          Tri Murti Fast Food Centre
+        </h1>
+        <p class="text-[11px] sm:text-xs text-gray-300 truncate">
+          Malandighi, Durgapur - 713212 • Ph: 8918024497 / 8640959623 / 7319262726
+        </p>
+      </div>
+
+      <!-- Table 1–10 Selector Dropdown -->
+      <div class="shrink-0 flex items-center gap-1.5 bg-maroon-700 border border-gold-500/50 rounded-full px-2.5 py-1.5 shadow">
+        <span class="w-2 h-2 rounded-full bg-gold-500 animate-pulse"></span>
+        <select
+          id="header-table-select"
+          onchange="setTableNumber(this.value)"
+          class="bg-transparent text-white text-xs font-bold focus:outline-none cursor-pointer pr-1"
+          aria-label="Select Table Number"
+        >
+          <option class="text-gray-900" value="1">Table 1</option>
+          <option class="text-gray-900" value="2">Table 2</option>
+          <option class="text-gray-900" value="3">Table 3</option>
+          <option class="text-gray-900" value="4">Table 4</option>
+          <option class="text-gray-900" value="5">Table 5</option>
+          <option class="text-gray-900" value="6">Table 6</option>
+          <option class="text-gray-900" value="7">Table 7</option>
+          <option class="text-gray-900" value="8">Table 8</option>
+          <option class="text-gray-900" value="9">Table 9</option>
+          <option class="text-gray-900" value="10">Table 10</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Search Bar & Category Chips -->
+    <div class="bg-[#240D0D] border-t border-white/10">
+      <div class="max-w-5xl mx-auto px-4 pt-2.5 pb-2">
+        <div class="relative">
+          <svg class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+          </svg>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Search egg roll, noodles, fried rice, chilli chicken, thali..."
+            oninput="handleSearch(this.value)"
+            class="w-full pl-10 pr-9 py-2 rounded-xl bg-white/10 text-white placeholder-gray-400 text-sm border border-white/15 focus:outline-none focus:ring-2 focus:ring-gold-500 focus:bg-white/15 transition"
+          />
+          <button
+            id="clear-search-btn"
+            onclick="clearSearch()"
+            class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-gray-300 hover:text-white text-lg leading-none p-1"
+            aria-label="Clear search"
+          >&times;</button>
+        </div>
+      </div>
+
+      <!-- Horizontal Scrollable Category Filter Chips -->
+      <div id="category-chips" class="max-w-5xl mx-auto px-4 pb-3 flex items-center gap-2 overflow-x-auto no-scrollbar"></div>
+    </div>
+  </header>
+
+  <!-- ==================== CUSTOMER MENU VIEW ==================== -->
+  <main class="max-w-5xl mx-auto px-4 pt-4">
+    <!-- Quick Info Strip -->
+    <div class="mb-4 bg-white rounded-2xl p-3 border border-amber-200/80 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs text-gray-700">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-maroon-700/10 text-maroon-700 font-bold">✓</span>
+        <span><strong>Instant Billing:</strong> Pay via UPI or Pay at Counter</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="inline-flex items-center gap-1 font-medium">
+          <span class="w-3 h-3 rounded-sm border border-green-600 flex items-center justify-center">
+            <span class="w-1.5 h-1.5 rounded-full bg-green-600"></span>
+          </span>
+          Veg
+        </span>
+        <span class="inline-flex items-center gap-1 font-medium">
+          <span class="w-3 h-3 rounded-sm border border-red-600 flex items-center justify-center">
+            <span class="w-1.5 h-1.5 rounded-full bg-red-600"></span>
+          </span>
+          Non-Veg
+        </span>
+      </div>
+    </div>
+
+    <!-- Menu Items Container -->
+    <div id="menu-container" class="space-y-6"></div>
+
+    <!-- Empty State -->
+    <div id="empty-state" class="hidden text-center py-14">
+      <div class="text-4xl mb-2">🍽️</div>
+      <h3 class="text-lg font-bold text-gray-800">No items found</h3>
+      <p class="text-sm text-gray-500 mt-1">Try searching for another dish or switch category.</p>
+      <button onclick="resetFilters()" class="mt-4 px-5 py-2.5 rounded-xl bg-maroon-700 text-white text-sm font-semibold hover:bg-maroon-800 transition">
+        Show Full Menu
+      </button>
+    </div>
+  </main>
+
+  <!-- ==================== LIVE ORDER TRACKER BANNER ==================== -->
+  <div id="live-tracker-banner" class="hidden fixed bottom-20 inset-x-0 z-30 px-3 sm:px-4 pointer-events-none no-print">
+    <div class="max-w-5xl mx-auto pointer-events-auto">
+      <button
+        onclick="openTrackerModal()"
+        class="w-full bg-obsidian text-white rounded-2xl shadow-2xl border border-gold-500/60 px-4 py-3 flex items-center justify-between gap-3 transition active:scale-[0.99]"
+      >
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+          <div class="text-left min-w-0">
+            <div class="text-xs font-extrabold text-gold-400 truncate">
+              Live Order: <span id="tracker-banner-id">TM-2026-0000</span>
+            </div>
+            <div class="text-[11px] text-gray-300 truncate" id="tracker-banner-status">
+              Status: Pending
+            </div>
+          </div>
+        </div>
+        <span class="shrink-0 px-3 py-1 rounded-xl bg-gold-500 text-obsidian text-xs font-extrabold">
+          Track →
+        </span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== FLOATING CART BAR ==================== -->
+  <div id="floating-cart-bar" class="hidden fixed bottom-0 inset-x-0 z-30 p-3 sm:p-4 pointer-events-none no-print">
+    <div class="max-w-5xl mx-auto pointer-events-auto">
+      <button
+        onclick="openCartDrawer()"
+        class="w-full bg-maroon-700 hover:bg-maroon-800 text-white rounded-2xl shadow-2xl border border-gold-500/40 px-4 py-3.5 flex items-center justify-between transition active:scale-[0.99]"
+      >
+        <div class="flex items-center gap-3">
+          <span id="cart-bar-count" class="bg-gold-500 text-obsidian font-extrabold text-xs px-2.5 py-1 rounded-lg">0 items</span>
+          <div class="text-left">
+            <div class="text-base font-extrabold leading-tight">₹<span id="cart-bar-total">0</span></div>
+            <div class="text-[11px] text-amber-100 leading-tight">Extra charges ₹0 • <span id="cart-bar-table">Table 1</span></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 font-bold text-sm text-gold-400">
+          <span>View Cart &amp; Pay</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/>
+          </svg>
+        </div>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== LIVE ORDER TRACKER MODAL ==================== -->
+  <div id="tracker-modal" class="hidden fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden text-gray-900">
+      <div class="bg-obsidian text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-gold-400">Live Order Status</h3>
+          <p class="text-[11px] text-gray-300" id="tracker-modal-meta">Order # - • Table -</p>
+        </div>
+        <button onclick="closeTrackerModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-xl leading-none" aria-label="Close tracker">&times;</button>
+      </div>
+
+      <div class="p-5 space-y-5">
+        <!-- 4-Step Progress Bar -->
+        <div class="flex items-center justify-between relative">
+          <div class="absolute top-3.5 left-4 right-4 h-1 bg-gray-200 z-0">
+            <div id="tracker-progress-bar" class="h-full bg-emerald-500 transition-all duration-500" style="width: 10%;"></div>
+          </div>
+
+          <div class="flex flex-col items-center z-10 w-1/4">
+            <div id="step-dot-Pending" class="w-8 h-8 rounded-full bg-emerald-500 text-white font-bold text-xs flex items-center justify-center shadow">1</div>
+            <span class="text-[10px] font-bold mt-1.5 text-center">Pending</span>
+          </div>
+          <div class="flex flex-col items-center z-10 w-1/4">
+            <div id="step-dot-Preparing" class="w-8 h-8 rounded-full bg-gray-200 text-gray-500 font-bold text-xs flex items-center justify-center shadow">2</div>
+            <span class="text-[10px] font-bold mt-1.5 text-center">Preparing</span>
+          </div>
+          <div class="flex flex-col items-center z-10 w-1/4">
+            <div id="step-dot-Ready" class="w-8 h-8 rounded-full bg-gray-200 text-gray-500 font-bold text-xs flex items-center justify-center shadow">3</div>
+            <span class="text-[10px] font-bold mt-1.5 text-center">Ready</span>
+          </div>
+          <div class="flex flex-col items-center z-10 w-1/4">
+            <div id="step-dot-Completed" class="w-8 h-8 rounded-full bg-gray-200 text-gray-500 font-bold text-xs flex items-center justify-center shadow">4</div>
+            <span class="text-[10px] font-bold mt-1.5 text-center">Served</span>
+          </div>
+        </div>
+
+        <!-- Kitchen Message Box -->
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-maroon-700 mb-1">
+            💬 Message from Kitchen
+          </div>
+          <p id="tracker-kitchen-msg" class="text-xs font-semibold text-gray-800">
+            Your order has been received! Waiting for the kitchen to start.
+          </p>
+        </div>
+
+        <!-- Order Items Summary -->
+        <div class="bg-gray-50 border border-gray-200 rounded-2xl p-3.5 max-h-40 overflow-y-auto">
+          <div class="text-[10px] font-bold uppercase text-gray-500 mb-2">Your Items</div>
+          <div id="tracker-items-list" class="space-y-1 text-xs"></div>
+        </div>
+
+        <button onclick="closeTrackerModal()" class="w-full py-2.5 rounded-xl bg-maroon-700 hover:bg-maroon-800 text-white font-bold text-sm transition">
+          Close Tracker
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CART & CHECKOUT DRAWER ==================== -->
+  <div id="cart-drawer" class="hidden fixed inset-0 z-50 flex flex-col justify-end sm:justify-center sm:items-center bg-black/60 backdrop-blur-sm">
+    <div class="bg-[#F6F2EE] w-full sm:max-w-lg max-h-[92vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+      <!-- Drawer Header -->
+      <div class="bg-obsidian text-white px-5 py-4 flex items-center justify-between shrink-0">
+        <div>
+          <h2 class="text-lg font-extrabold text-gold-500">Your Order Cart</h2>
+          <p class="text-xs text-gray-300" id="cart-drawer-subtitle">Tri Murti Fast Food Centre • Table 1</p>
+        </div>
+        <button onclick="closeCartDrawer()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-xl leading-none" aria-label="Close cart">&times;</button>
+      </div>
+
+      <!-- Drawer Body -->
+      <div class="overflow-y-auto flex-1 p-4 space-y-4">
+        <div id="cart-items-list" class="bg-white rounded-2xl border border-gray-200 divide-y divide-gray-100 overflow-hidden"></div>
+
+        <!-- Customer Details (Optional) -->
+        <div class="bg-white rounded-2xl border border-gray-200 p-4 space-y-3">
+          <h3 class="text-sm font-bold text-gray-900">Customer Details <span class="text-xs font-normal text-gray-500">(Optional)</span></h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input id="customer-name" type="text" placeholder="Your Name" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-maroon-700" />
+            <input id="customer-phone" type="tel" maxlength="10" placeholder="Mobile Number" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-maroon-700" />
+          </div>
+        </div>
+
+        <!-- Bill Summary -->
+        <div class="bg-white rounded-2xl border border-gray-200 p-4 space-y-2 text-sm">
+          <h3 class="font-bold text-gray-900 mb-1">Bill Summary</h3>
+          <div class="flex justify-between text-gray-600">
+            <span>Item Total</span>
+            <span>₹<span id="summary-subtotal">0</span></span>
+          </div>
+          <div class="flex justify-between text-gray-600">
+            <span>GST / Service Charge</span>
+            <span class="text-green-700 font-medium">₹0</span>
+          </div>
+          <div class="border-t border-dashed border-gray-300 pt-2 mt-2 flex justify-between text-base font-extrabold text-gray-900">
+            <span>Grand Total</span>
+            <span>₹<span id="summary-total">0</span></span>
+          </div>
+        </div>
+
+        <!-- Payment Options -->
+        <div class="space-y-2.5">
+          <h3 class="text-sm font-bold text-gray-900 px-1">Choose Payment Method</h3>
+
+          <button onclick="startOnlinePayment()" class="w-full text-left bg-gradient-to-r from-maroon-800 to-maroon-700 hover:from-maroon-900 hover:to-maroon-800 text-white rounded-2xl p-4 shadow-md border border-gold-500/40 transition active:scale-[0.99] flex items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-extrabold text-base">Pay Online (UPI)</span>
+                <span class="text-[10px] font-bold bg-gold-500 text-obsidian px-2 py-0.5 rounded-full">INSTANT BILL</span>
+              </div>
+              <p class="text-xs text-amber-100 mt-0.5">Scan QR or Pay via GPay / PhonePe / Paytm</p>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-sm font-extrabold text-gold-400">₹<span class="pay-btn-amount">0</span></div>
+              <div class="text-[10px] text-gray-200">Pay Now →</div>
+            </div>
+          </button>
+
+          <button onclick="placeCounterOrder()" class="w-full text-left bg-white hover:bg-amber-50 text-gray-900 rounded-2xl p-4 shadow-sm border-2 border-amber-300 transition active:scale-[0.99] flex items-center justify-between gap-3">
+            <div>
+              <div class="font-extrabold text-base text-gray-900">Pay at Counter</div>
+              <p class="text-xs text-gray-600 mt-0.5">Cash or UPI at counter after ordering</p>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-sm font-extrabold text-maroon-700">₹<span class="pay-btn-amount">0</span></div>
+              <div class="text-[10px] text-gray-500">Order Now →</div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== DIRECT UPI PAYMENT MODAL ==================== -->
+  <div id="payment-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden">
+      <div class="bg-[#0C2451] text-white p-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gold-500 text-obsidian font-extrabold flex items-center justify-center text-sm shadow">TM</div>
+          <div>
+            <div class="font-bold text-sm leading-tight">TRIMURTI FAST FOOD CENTRE</div>
+            <div class="text-[11px] text-blue-200">Direct UPI Payment</div>
+          </div>
+        </div>
+        <div class="text-right">
+          <div class="text-lg font-extrabold">₹<span id="rzp-amount">0</span></div>
+        </div>
+      </div>
+
+      <div id="rzp-options-view" class="p-4 space-y-3"></div>
+
+      <div id="rzp-processing-view" class="hidden p-8 text-center space-y-3">
+        <div class="w-12 h-12 mx-auto rounded-full border-4 border-blue-200 border-t-[#0C2451] animate-spin"></div>
+        <h3 class="font-bold text-gray-900">Confirming Order...</h3>
+        <p class="text-xs text-gray-500">Generating your digital bill &amp; sending to kitchen.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== INSTANT PRINTABLE DIGITAL BILL MODAL ==================== -->
+  <div id="receipt-modal" class="hidden fixed inset-0 z-[70] bg-obsidian/90 overflow-y-auto p-4 flex flex-col items-center justify-start sm:justify-center">
+    <div class="w-full max-w-md my-auto space-y-3">
+      <div id="receipt-print-area" class="bg-white rounded-t-2xl shadow-2xl overflow-hidden font-mono text-gray-900">
+        <div class="h-2 bg-gradient-to-r from-maroon-800 via-gold-500 to-maroon-800"></div>
+
+        <div class="p-5 sm:p-6">
+          <div class="text-center border-b-2 border-dashed border-gray-300 pb-4">
+            <h2 class="text-lg font-bold tracking-tight uppercase">Tri Murti Fast Food Centre</h2>
+            <p class="text-[11px] text-gray-600 mt-0.5">Malandighi, Durgapur - 713212</p>
+            <p class="text-[11px] text-gray-600">Ph: 8918024497 / 8640959623 / 7319262726</p>
+          </div>
+
+          <div class="my-4 text-center">
+            <span id="bill-status-badge" class="inline-block px-3 py-1 rounded-full text-xs font-bold tracking-wide">PAID VIA UPI</span>
+            <p id="bill-txn-id" class="text-[11px] text-gray-500 mt-1.5"></p>
+          </div>
+
+          <div class="text-[11px] space-y-1 border-b border-dashed border-gray-300 pb-3 mb-3">
+            <div class="flex justify-between"><span class="text-gray-500">Order ID:</span><span class="font-bold" id="bill-order-id">TM-2026-0000</span></div>
+            <div class="flex justify-between"><span class="text-gray-500">Date &amp; Time:</span><span id="bill-datetime">-</span></div>
+            <div class="flex justify-between"><span class="text-gray-500">Table No:</span><span class="font-bold" id="bill-table">Table 1</span></div>
+            <div id="bill-customer-row" class="hidden flex justify-between"><span class="text-gray-500">Customer:</span><span id="bill-customer-info">-</span></div>
+          </div>
+
+          <table class="w-full text-[11px] border-b-2 border-dashed border-gray-300 pb-3 mb-3">
+            <thead>
+              <tr class="text-gray-500 border-b border-gray-200">
+                <th class="text-left pb-1.5">ITEM</th>
+                <th class="text-center pb-1.5">QTY</th>
+                <th class="text-right pb-1.5">RATE</th>
+                <th class="text-right pb-1.5">AMT</th>
+              </tr>
+            </thead>
+            <tbody id="bill-items-tbody" class="divide-y divide-gray-100"></tbody>
+          </table>
+
+          <div class="space-y-1 text-xs">
+            <div class="flex justify-between text-gray-600"><span>Sub Total</span><span>₹<span id="bill-subtotal">0</span></span></div>
+            <div class="flex justify-between text-gray-600"><span>Tax / Charges</span><span>₹0</span></div>
+            <div class="flex justify-between text-base font-bold pt-2 border-t border-gray-300 mt-2">
+              <span>GRAND TOTAL</span><span>₹<span id="bill-grand-total">0</span></span>
+            </div>
+          </div>
+
+          <div class="text-center text-[10px] text-gray-500 mt-5 pt-3 border-t border-dashed border-gray-300">
+            Thank you for ordering! 🙏<br/>
+            Please show this bill at the counter if needed.
+          </div>
+        </div>
+        <div class="receipt-edge bg-obsidian/90"></div>
+      </div>
+
+      <div class="no-print grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+        <button onclick="window.print()" class="py-3 px-4 rounded-xl bg-white hover:bg-gray-100 text-gray-900 font-bold text-sm shadow flex items-center justify-center gap-2 transition">
+          <span>🖨️ Print / Save Bill</span>
+        </button>
+        <button onclick="sendBillToWhatsApp()" class="py-3 px-4 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white font-bold text-sm shadow flex items-center justify-center gap-2 transition">
+          <span>📲 Share on WhatsApp</span>
+        </button>
+      </div>
+      <div class="no-print pt-0.5 flex gap-2">
+        <button onclick="orderMoreItems(); openTrackerModal();" class="flex-1 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-obsidian font-extrabold text-sm shadow transition">
+          📍 Track Order Live
+        </button>
+        <button onclick="orderMoreItems()" class="flex-1 py-3 rounded-xl bg-gold-500 hover:bg-gold-400 text-obsidian font-extrabold text-sm shadow transition">
+          ← Order More
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="no-print hidden fixed top-20 right-4 z-[90] bg-obsidian text-gold-400 border border-gold-500/50 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold"></div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    const ORDERS_STORAGE_KEY = 'trimurti_orders';
+    const MENU_STORAGE_KEY = 'trimurti_menu_v3';
+    const LAST_ORDER_KEY = 'trimurti_last_order_id';
+
+    // Shop Direct UPI Details
+    const SHOP_UPI_ID = 'Q986555533@ybl';
+    const SHOP_UPI_NAME = 'TRIMURTI FAST FOOD CENTRE';
+
+    // Exact Menu Data from Tri Murti Fast Food Centre printed menu card
+    const DEFAULT_MENU_DATA = [
+      // TEA
+      { id: 'tea-1', category: 'Tea', name: 'Tea', isVeg: true, fullPrice: 20, halfPrice: 10, inStock: true },
+
+      // ROLL
+      { id: 'roll-1', category: 'Roll', name: 'Egg Roll', isVeg: false, price: 35, inStock: true },
+      { id: 'roll-2', category: 'Roll', name: 'Chicken Roll', isVeg: false, price: 60, inStock: true },
+      { id: 'roll-3', category: 'Roll', name: 'Egg Chicken Roll', isVeg: false, price: 70, inStock: true },
+      { id: 'roll-4', category: 'Roll', name: 'Paneer Roll', isVeg: true, price: 60, inStock: true },
+      { id: 'roll-5', category: 'Roll', name: 'Egg Paneer Roll', isVeg: false, price: 70, inStock: true },
+
+      // STARTERS (VEG)
+      { id: 'sv-1', category: 'Starters (Veg)', name: 'Crispy Chili Baby Corn', isVeg: true, price: 150, inStock: true },
+      { id: 'sv-2', category: 'Starters (Veg)', name: 'Mushroom Salt N Paper', isVeg: true, price: 200, inStock: true },
+      { id: 'sv-3', category: 'Starters (Veg)', name: 'Paneer 65 (8 Pcs.)', isVeg: true, price: 180, inStock: true },
+      { id: 'sv-4', category: 'Starters (Veg)', name: 'French Fry', isVeg: true, price: 70, inStock: true },
+
+      // STARTERS (NON VEG)
+      { id: 'sn-1', category: 'Starters (Non Veg)', name: 'Chicken Pakora (1 Pc.)', isVeg: false, price: 10, inStock: true },
+      { id: 'sn-2', category: 'Starters (Non Veg)', name: 'Chicken Pakora (8 Pcs.)', isVeg: false, price: 80, inStock: true },
+      { id: 'sn-3', category: 'Starters (Non Veg)', name: 'Crispy Chicken', isVeg: false, price: 160, inStock: true },
+      { id: 'sn-4', category: 'Starters (Non Veg)', name: 'Chicken Lolypop (4/2 Pcs.)', isVeg: false, fullPrice: 140, halfPrice: 70, inStock: true },
+      { id: 'sn-5', category: 'Starters (Non Veg)', name: 'Chicken 65', isVeg: false, price: 200, inStock: true },
+
+      // NOODLES
+      { id: 'nd-1', category: 'Noodles', name: 'Veg Noodles', isVeg: true, fullPrice: 40, halfPrice: 30, inStock: true },
+      { id: 'nd-2', category: 'Noodles', name: 'Schezwan Veg Noodles', isVeg: true, fullPrice: 70, halfPrice: 40, inStock: true },
+      { id: 'nd-3', category: 'Noodles', name: 'Egg Noodles', isVeg: false, fullPrice: 50, halfPrice: 35, inStock: true },
+      { id: 'nd-4', category: 'Noodles', name: 'Schezwan Egg Noodles', isVeg: false, fullPrice: 80, halfPrice: 50, inStock: true },
+      { id: 'nd-5', category: 'Noodles', name: 'Chicken Noodles', isVeg: false, fullPrice: 70, halfPrice: 40, inStock: true },
+      { id: 'nd-6', category: 'Noodles', name: 'Egg Chicken Noodles', isVeg: false, fullPrice: 80, halfPrice: 50, inStock: true },
+      { id: 'nd-7', category: 'Noodles', name: 'Schezwan Egg Chik. Noodles', isVeg: false, fullPrice: 110, halfPrice: 70, inStock: true },
+      { id: 'nd-8', category: 'Noodles', name: 'Schezwan Chicken Noodles', isVeg: false, fullPrice: 100, halfPrice: 60, inStock: true },
+
+      // BREAD
+      { id: 'br-1', category: 'Bread', name: 'Laccha Paratha (1 Pc.)', isVeg: true, price: 20, inStock: true },
+
+      // RICE
+      { id: 'rc-1', category: 'Rice', name: 'Jeera Rice', isVeg: true, fullPrice: 100, halfPrice: 60, inStock: true },
+      { id: 'rc-2', category: 'Rice', name: 'Pulao', isVeg: true, fullPrice: 150, halfPrice: 80, inStock: true },
+      { id: 'rc-3', category: 'Rice', name: 'Veg Fried Rice', isVeg: true, fullPrice: 100, halfPrice: 60, inStock: true },
+      { id: 'rc-4', category: 'Rice', name: 'Egg Fried Rice', isVeg: false, fullPrice: 120, halfPrice: 70, inStock: true },
+      { id: 'rc-5', category: 'Rice', name: 'Egg Chiken Fried Rice', isVeg: false, fullPrice: 160, halfPrice: 100, inStock: true },
+      { id: 'rc-6', category: 'Rice', name: 'Chicken Fried Rice', isVeg: false, fullPrice: 140, halfPrice: 80, inStock: true },
+      { id: 'rc-7', category: 'Rice', name: 'Schezwan Rice', isVeg: true, fullPrice: 120, halfPrice: 80, inStock: true },
+      { id: 'rc-8', category: 'Rice', name: 'Egg Schezwan Rice', isVeg: false, fullPrice: 130, halfPrice: 90, inStock: true },
+      { id: 'rc-9', category: 'Rice', name: 'Egg Chicken Rice', isVeg: false, fullPrice: 170, halfPrice: 100, inStock: true },
+
+      // CHINESE (VEG MAIN COURSE)
+      { id: 'cv-1', category: 'Chinese (Veg Main Course)', name: 'Chilli Paneer Gravy', isVeg: true, fullPrice: 180, halfPrice: 100, inStock: true },
+      { id: 'cv-2', category: 'Chinese (Veg Main Course)', name: 'Chilli Paneer Dry', isVeg: true, fullPrice: 180, halfPrice: 100, inStock: true },
+      { id: 'cv-3', category: 'Chinese (Veg Main Course)', name: 'Schezwan Paneer Gravy', isVeg: true, fullPrice: 200, halfPrice: 110, inStock: true },
+      { id: 'cv-4', category: 'Chinese (Veg Main Course)', name: 'Chilli Mushroom Gravy', isVeg: true, fullPrice: 200, halfPrice: 110, inStock: true },
+      { id: 'cv-5', category: 'Chinese (Veg Main Course)', name: 'Chilli Mushroom Dry', isVeg: true, fullPrice: 190, halfPrice: 100, inStock: true },
+
+      // CHINESE (NON VEG MAIN COURSE)
+      { id: 'cn-1', category: 'Chinese (Non Veg Main Course)', name: 'Chilli Chicken Gravy', isVeg: false, fullPrice: 180, halfPrice: 100, inStock: true },
+      { id: 'cn-2', category: 'Chinese (Non Veg Main Course)', name: 'Schezwan Chicken Gravy', isVeg: false, fullPrice: 200, halfPrice: 110, inStock: true },
+      { id: 'cn-3', category: 'Chinese (Non Veg Main Course)', name: 'Schezwan Chicken Dry', isVeg: false, fullPrice: 190, halfPrice: 100, inStock: true },
+      { id: 'cn-4', category: 'Chinese (Non Veg Main Course)', name: 'Chicken Tikka Masala', isVeg: false, fullPrice: 200, halfPrice: 110, inStock: true },
+      { id: 'cn-5', category: 'Chinese (Non Veg Main Course)', name: 'Garlic Chicken Gravy', isVeg: false, fullPrice: 180, halfPrice: 100, inStock: true },
+
+      // INDIAN (VEG MAIN COURSE)
+      { id: 'iv-1', category: 'Indian (Veg Main Course)', name: 'Paneer Butter Masala', isVeg: true, fullPrice: 200, halfPrice: 110, inStock: true },
+      { id: 'iv-2', category: 'Indian (Veg Main Course)', name: 'Kadai Paneer', isVeg: true, fullPrice: 200, halfPrice: 110, inStock: true },
+      { id: 'iv-3', category: 'Indian (Veg Main Course)', name: 'Paneer Do Piyazaa', isVeg: true, fullPrice: 200, halfPrice: 110, inStock: true },
+      { id: 'iv-4', category: 'Indian (Veg Main Course)', name: 'Mix Veg', isVeg: true, fullPrice: 80, halfPrice: 50, inStock: true },
+      { id: 'iv-5', category: 'Indian (Veg Main Course)', name: 'Dal Fry', isVeg: true, fullPrice: 80, halfPrice: 50, inStock: true },
+
+      // INDIAN (NON VEG MAIN COURSE)
+      { id: 'in-1', category: 'Indian (Non Veg Main Course)', name: 'Chicken Kasa (1 Pc.)', isVeg: false, price: 45, inStock: true },
+      { id: 'in-2', category: 'Indian (Non Veg Main Course)', name: 'Chicken Chap (1 Pc.)', isVeg: false, price: 60, inStock: true },
+      { id: 'in-3', category: 'Indian (Non Veg Main Course)', name: 'Chicken Do-Pyaza', isVeg: false, fullPrice: 180, halfPrice: 100, inStock: true },
+      { id: 'in-4', category: 'Indian (Non Veg Main Course)', name: 'Plain Tadka', isVeg: true, fullPrice: 70, halfPrice: 40, inStock: true },
+      { id: 'in-5', category: 'Indian (Non Veg Main Course)', name: 'Egg Tadka', isVeg: false, fullPrice: 80, halfPrice: 50, inStock: true },
+      { id: 'in-6', category: 'Indian (Non Veg Main Course)', name: 'Chicken Bharta', isVeg: false, fullPrice: 180, halfPrice: 100, inStock: true },
+
+      // TANDOOR
+      { id: 'td-1', category: 'Tandoor', name: 'Tandoori Roti (1 Pc.)', isVeg: true, price: 30, inStock: true },
+      { id: 'td-2', category: 'Tandoor', name: 'Butter Tandoor Roti (1 Pc.)', isVeg: true, price: 40, inStock: true },
+      { id: 'td-3', category: 'Tandoor', name: 'Naan (1 Pc.)', isVeg: true, price: 40, inStock: true },
+      { id: 'td-4', category: 'Tandoor', name: 'Butter Naan (1 Pc.)', isVeg: true, price: 60, inStock: true },
+      { id: 'td-5', category: 'Tandoor', name: 'Garlic Naan (1 Pc.)', isVeg: true, price: 60, inStock: true },
+      { id: 'td-6', category: 'Tandoor', name: 'Butter Garlic Naan (1 Pc.)', isVeg: true, price: 70, inStock: true },
+
+      // COMBO
+      { id: 'cb-1', category: 'Combo', name: 'Lachha with Chilli Chicken', isVeg: false, price: 150, inStock: true },
+      { id: 'cb-2', category: 'Combo', name: 'Lachha with Chilli Paneer', isVeg: true, price: 150, inStock: true },
+      { id: 'cb-3', category: 'Combo', name: 'Lachha with Paneer Butter Masala', isVeg: true, price: 150, inStock: true },
+      { id: 'cb-4', category: 'Combo', name: 'Lachha with Garlic Chicken', isVeg: false, price: 150, inStock: true },
+      { id: 'cb-5', category: 'Combo', name: 'Lachha with Chicken Do-Pyaza', isVeg: false, price: 150, inStock: true },
+      { id: 'cb-6', category: 'Combo', name: 'Lachha with Chicken Kasa', isVeg: false, price: 140, inStock: true },
+      { id: 'cb-7', category: 'Combo', name: 'Lachha with Chicken Chap', isVeg: false, price: 170, inStock: true },
+      { id: 'cb-8', category: 'Combo', name: 'Fried Rice with Chilli Chicken', isVeg: false, price: 150, inStock: true },
+      { id: 'cb-9', category: 'Combo', name: 'Fried Rice with Chilli Paneer', isVeg: true, price: 150, inStock: true },
+      { id: 'cb-10', category: 'Combo', name: 'Pulao with Chicken Kasa', isVeg: false, price: 160, inStock: true },
+      { id: 'cb-11', category: 'Combo', name: 'Pulao with Chicken Chap', isVeg: false, price: 190, inStock: true },
+      { id: 'cb-12', category: 'Combo', name: 'Pulao with Chicken Do-Pyaza', isVeg: false, price: 170, inStock: true },
+
+      // MOMO
+      { id: 'mm-1', category: 'Momo', name: 'Chicken Momo (6 Pcs.)', isVeg: false, price: 50, inStock: true },
+      { id: 'mm-2', category: 'Momo', name: 'Veg Momo (6 Pcs.)', isVeg: true, price: 50, inStock: true },
+
+      // LUNCH THALI
+      { id: 'th-1', category: 'Lunch Thali', name: 'Veg Thali', desc: 'Dal + Vaja + Sabji + Rice', isVeg: true, price: 40, inStock: true },
+      { id: 'th-2', category: 'Lunch Thali', name: 'Fish Thali', desc: 'Dal + Vaja + Sabji + Rice + Fish', isVeg: false, price: 70, inStock: true },
+      { id: 'th-3', category: 'Lunch Thali', name: 'Egg Thali', desc: 'Dal + Vaja + Sabji + Rice + Egg', isVeg: false, price: 60, inStock: true },
+      { id: 'th-4', category: 'Lunch Thali', name: 'Chicken Thali', desc: 'Dal + Vaja + Sabji + Rice + Chicken', isVeg: false, price: 100, inStock: true },
+    ];
+
+    const CATEGORIES = [
+      'All',
+      'Tea',
+      'Roll',
+      'Starters (Veg)',
+      'Starters (Non Veg)',
+      'Noodles',
+      'Bread',
+      'Rice',
+      'Chinese (Veg Main Course)',
+      'Chinese (Non Veg Main Course)',
+      'Indian (Veg Main Course)',
+      'Indian (Non Veg Main Course)',
+      'Tandoor',
+      'Combo',
+      'Momo',
+      'Lunch Thali'
+    ];
+
+    function hasHalfOption(item) {
+      return (
+        item.fullPrice != null &&
+        item.halfPrice != null &&
+        Number(item.halfPrice) > 0
+      );
+    }
+
+    function loadMenuData() {
+      try {
+        localStorage.removeItem('trimurti_menu');
+        localStorage.removeItem('trimurti_menu_v2');
+        const raw = localStorage.getItem(MENU_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.warn('Could not load saved menu, using default:', e);
+      }
+      return DEFAULT_MENU_DATA.map(item => ({ ...item }));
+    }
+
+    let MENU_DATA = loadMenuData();
+
+    // Customer-only State
+    let selectedCategory = 'All';
+    let searchQuery = '';
+    let tableNumber = 1;
+    let sizeSelection = {};
+    let cart = {};
+    let lastBillData = null;
+
+    function saveOrderForKitchen(newOrder) {
+      try {
+        const raw = localStorage.getItem(ORDERS_STORAGE_KEY);
+        const existing = raw ? JSON.parse(raw) : [];
+        const ordersList = Array.isArray(existing) ? existing : [];
+        ordersList.unshift(newOrder);
+        localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(ordersList));
+        localStorage.setItem(LAST_ORDER_KEY, newOrder.orderId);
+        updateTrackerUI();
+      } catch (e) {
+        console.error('Failed to save order to localStorage:', e);
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    // Table Management (?table=1 to 10)
+    function initTableFromURL() {
+      const params = new URLSearchParams(window.location.search);
+      const t = parseInt(params.get('table'), 10);
+      if (!isNaN(t) && t >= 1 && t <= 10) {
+        tableNumber = t;
+      }
+      document.getElementById('header-table-select').value = String(tableNumber);
+      updateTableUI();
+    }
+
+    function setTableNumber(val) {
+      tableNumber = parseInt(val, 10) || 1;
+      updateTableUI();
+    }
+
+    function updateTableUI() {
+      const label = `Table ${tableNumber}`;
+      document.getElementById('cart-bar-table').textContent = label;
+      document.getElementById('cart-drawer-subtitle').textContent = `Tri Murti Fast Food Centre • ${label}`;
+    }
+
+    // Category Chips & Search
+    function renderCategoryChips() {
+      document.getElementById('category-chips').innerHTML = CATEGORIES.map(cat => {
+        const isActive = cat === selectedCategory;
+        const safeCat = cat.replace(/'/g, "\\'");
+        return `<button onclick="selectCategory('${safeCat}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap ${
+          isActive ? 'bg-gold-500 text-obsidian shadow' : 'bg-white/10 text-gray-200 hover:bg-white/20 border border-white/10'
+        }">${cat}</button>`;
+      }).join('');
+    }
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      renderCategoryChips();
+      renderMenu();
+    }
+
+    function handleSearch(val) {
+      searchQuery = val.trim().toLowerCase();
+      document.getElementById('clear-search-btn').classList.toggle('hidden', !searchQuery);
+      renderMenu();
+    }
+
+    function clearSearch() {
+      document.getElementById('search-input').value = '';
+      handleSearch('');
+    }
+
+    function resetFilters() {
+      selectedCategory = 'All';
+      clearSearch();
+      renderCategoryChips();
+      renderMenu();
+    }
+
+    // Price & Size Helpers
+    function getItemPrice(item, size) {
+      if (hasHalfOption(item)) {
+        return size === 'H' ? Number(item.halfPrice) : Number(item.fullPrice);
+      }
+      return item.price != null ? Number(item.price) : (item.fullPrice != null ? Number(item.fullPrice) : 0);
+    }
+
+    function setItemSize(itemId, size) {
+      sizeSelection[itemId] = size;
+      renderMenu();
+    }
+
+    // Cart Helpers
+    function addToCart(itemId, size) {
+      const item = MENU_DATA.find(m => m.id === itemId);
+      if (!item || item.inStock === false) return;
+      const isSized = hasHalfOption(item);
+      const effectiveSize = isSized ? (size || 'F') : '';
+      const key = isSized ? `${itemId}_${effectiveSize}` : `${itemId}`;
+      const price = getItemPrice(item, effectiveSize);
+      if (cart[key]) {
+        cart[key].qty += 1;
+      } else {
+        cart[key] = {
+          itemId,
+          name: item.name,
+          size: effectiveSize,
+          price,
+          qty: 1
+        };
+      }
+      updateCartUI();
+      renderMenu();
+    }
+
+    function updateQty(key, delta) {
+      if (!cart[key]) return;
+      cart[key].qty += delta;
+      if (cart[key].qty <= 0) delete cart[key];
+      updateCartUI();
+      renderMenu();
+      renderCartDrawerItems();
+    }
+
+    function getCartTotals() {
+      let count = 0;
+      let total = 0;
+      Object.values(cart).forEach(e => {
+        count += e.qty;
+        total += e.price * e.qty;
+      });
+      return { count, total };
+    }
+
+    function updateCartUI() {
+      const { count, total } = getCartTotals();
+      const bar = document.getElementById('floating-cart-bar');
+      if (count > 0) {
+        bar.classList.remove('hidden');
+        document.getElementById('cart-bar-count').textContent = `${count} ${count === 1 ? 'item' : 'items'}`;
+        document.getElementById('cart-bar-total').textContent = total;
+      } else {
+        bar.classList.add('hidden');
+        closeCartDrawer();
+      }
+      document.getElementById('summary-subtotal').textContent = total;
+      document.getElementById('summary-total').textContent = total;
+      document.querySelectorAll('.pay-btn-amount').forEach(el => el.textContent = total);
+    }
+
+    // Render Menu Cards
+    function renderMenu() {
+      const container = document.getElementById('menu-container');
+      const emptyState = document.getElementById('empty-state');
+
+      const filtered = MENU_DATA.filter(item => {
+        const matchesCat = selectedCategory === 'All' || item.category === selectedCategory;
+        const matchesSearch = !searchQuery ||
+          item.name.toLowerCase().includes(searchQuery) ||
+          item.category.toLowerCase().includes(searchQuery) ||
+          (item.desc && item.desc.toLowerCase().includes(searchQuery));
+        return matchesCat && matchesSearch;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      const groups = {};
+      filtered.forEach(item => {
+        if (!groups[item.category]) groups[item.category] = [];
+        groups[item.category].push(item);
+      });
+
+      container.innerHTML = Object.entries(groups).map(([category, items]) => `
+        <section>
+          <div class="flex items-center justify-between mb-2.5 px-1">
+            <h2 class="text-base font-extrabold text-maroon-800 tracking-tight flex items-center gap-2">
+              <span class="w-1.5 h-5 rounded-full bg-gold-500 inline-block"></span>
+              ${category}
+            </h2>
+            <span class="text-xs font-semibold text-gray-500">${items.length} ${items.length === 1 ? 'item' : 'items'}</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            ${items.map(item => {
+              const outOfStock = item.inStock === false;
+              const isSized = hasHalfOption(item);
+              const currentSize = isSized ? (sizeSelection[item.id] || 'F') : '';
+              const activePrice = getItemPrice(item, currentSize);
+              const cartKey = isSized ? `${item.id}_${currentSize}` : `${item.id}`;
+              const qty = cart[cartKey] ? cart[cartKey].qty : 0;
+              const vegDot = item.isVeg
+                ? `<span class="w-3.5 h-3.5 rounded-sm border border-green-600 flex items-center justify-center shrink-0"><span class="w-2 h-2 rounded-full bg-green-600"></span></span>`
+                : `<span class="w-3.5 h-3.5 rounded-sm border border-red-600 flex items-center justify-center shrink-0"><span class="w-2 h-2 rounded-full bg-red-600"></span></span>`;
+
+              return `
+                <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-gray-200/80 flex flex-col justify-between gap-3 transition ${outOfStock ? 'opacity-60' : 'hover:border-amber-300'}">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        ${vegDot}
+                        <h3 class="font-bold text-sm text-gray-900 leading-snug">${item.name}</h3>
+                      </div>
+                      ${item.desc ? `<p class="text-[11px] text-gray-500 mt-0.5 pl-5">${item.desc}</p>` : ''}
+                      <div class="mt-1.5 flex items-center gap-2">
+                        <span class="font-extrabold text-base text-maroon-700">₹${activePrice}</span>
+                        ${outOfStock ? `<span class="text-[10px] font-bold bg-red-100 text-red-700 px-1.5 py-0.5 rounded">Out of Stock</span>` : ''}
+                      </div>
+                    </div>
+                    ${isSized ? `
+                      <div class="shrink-0 flex bg-gray-100 p-0.5 rounded-lg border border-gray-200">
+                        <button onclick="setItemSize('${item.id}', 'F')" class="px-2 py-1 rounded-md text-[11px] font-bold transition ${currentSize === 'F' ? 'bg-maroon-700 text-white shadow-sm' : 'text-gray-600 hover:text-gray-900'}">F ₹${item.fullPrice}</button>
+                        <button onclick="setItemSize('${item.id}', 'H')" class="px-2 py-1 rounded-md text-[11px] font-bold transition ${currentSize === 'H' ? 'bg-maroon-700 text-white shadow-sm' : 'text-gray-600 hover:text-gray-900'}">H ₹${item.halfPrice}</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                  <div class="flex items-center justify-end">
+                    ${outOfStock
+                      ? `<button disabled class="w-full sm:w-auto px-5 py-2 rounded-xl bg-gray-200 text-gray-500 font-bold text-xs cursor-not-allowed">Unavailable</button>`
+                      : qty === 0
+                        ? `<button onclick="addToCart('${item.id}', '${currentSize}')" class="w-full sm:w-auto px-5 py-2 rounded-xl bg-amber-50 hover:bg-gold-500 text-maroon-800 hover:text-obsidian border border-amber-300 font-extrabold text-xs transition active:scale-95">+ ADD</button>`
+                        : `<div class="flex items-center gap-3 bg-maroon-700 text-white rounded-xl px-2 py-1 shadow-sm">
+                            <button onclick="updateQty('${cartKey}', -1)" class="w-7 h-7 rounded-lg hover:bg-white/15 font-extrabold text-base flex items-center justify-center">−</button>
+                            <span class="font-extrabold text-sm min-w-[16px] text-center">${qty}</span>
+                            <button onclick="updateQty('${cartKey}', 1)" class="w-7 h-7 rounded-lg hover:bg-white/15 font-extrabold text-base flex items-center justify-center">+</button>
+                          </div>`
+                    }
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      `).join('');
+    }
+
+    // Live Order Tracker Logic (Auto-hides when Completed)
+    function getTrackedOrder() {
+      const lastId = localStorage.getItem(LAST_ORDER_KEY);
+      if (!lastId) return null;
+      try {
+        const orders = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
+        return Array.isArray(orders) ? (orders.find(o => o.orderId === lastId) || null) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function updateTrackerUI() {
+      const order = getTrackedOrder();
+      const banner = document.getElementById('live-tracker-banner');
+      const modal = document.getElementById('tracker-modal');
+
+      // Hide & clear tracker once order is Completed or not found
+      if (!order || order.status === 'Completed') {
+        banner.classList.add('hidden');
+        if (modal) modal.classList.add('hidden');
+        if (order && order.status === 'Completed') {
+          localStorage.removeItem(LAST_ORDER_KEY);
+        }
+        return;
+      }
+
+      banner.classList.remove('hidden');
+      document.getElementById('tracker-banner-id').textContent = order.orderId;
+      document.getElementById('tracker-banner-status').textContent =
+        `Status: ${order.status}${order.kitchenNote ? ' • ' + order.kitchenNote : ''}`;
+
+      document.getElementById('tracker-modal-meta').textContent = `${order.orderId} • Table ${order.tableNumber}`;
+      document.getElementById('tracker-kitchen-msg').textContent =
+        order.kitchenNote || (
+          order.status === 'Pending' ? 'Order received! Kitchen will start preparing shortly.' :
+          order.status === 'Preparing' ? 'Your food is being freshly cooked right now! 🍳' :
+          order.status === 'Ready' ? 'Your order is Ready! Serving to your table shortly. 🔔' :
+          'Order completed. Enjoy your meal! 🙏'
+        );
+
+      const steps = ['Pending', 'Preparing', 'Ready', 'Completed'];
+      const currentIdx = Math.max(0, steps.indexOf(order.status));
+      const widthPct = [10, 40, 75, 100][currentIdx];
+      document.getElementById('tracker-progress-bar').style.width = `${widthPct}%`;
+
+      steps.forEach((step, idx) => {
+        const dot = document.getElementById(`step-dot-${step}`);
+        if (idx <= currentIdx) {
+          dot.className = 'w-8 h-8 rounded-full bg-emerald-500 text-white font-bold text-xs flex items-center justify-center shadow';
+          dot.textContent = idx < currentIdx ? '✓' : String(idx + 1);
+        } else {
+          dot.className = 'w-8 h-8 rounded-full bg-gray-200 text-gray-500 font-bold text-xs flex items-center justify-center shadow';
+          dot.textContent = String(idx + 1);
+        }
+      });
+
+      document.getElementById('tracker-items-list').innerHTML = (order.items || [])
+        .map(i => `<div class="flex justify-between"><span>${i.qty}× ${i.name}${i.size ? ` (${i.size})` : ''}</span><span class="font-bold">₹${i.price * i.qty}</span></div>`)
+        .join('');
+    }
+
+    function openTrackerModal() {
+      updateTrackerUI();
+      document.getElementById('tracker-modal').classList.remove('hidden');
+    }
+
+    function closeTrackerModal() {
+      document.getElementById('tracker-modal').classList.add('hidden');
+    }
+
+    // Cart Drawer
+    function openCartDrawer() {
+      renderCartDrawerItems();
+      document.getElementById('cart-drawer').classList.remove('hidden');
+    }
+
+    function closeCartDrawer() {
+      document.getElementById('cart-drawer').classList.add('hidden');
+    }
+
+    function renderCartDrawerItems() {
+      const list = document.getElementById('cart-items-list');
+      const entries = Object.entries(cart);
+      if (entries.length === 0) {
+        list.innerHTML = `<div class="p-6 text-center text-sm text-gray-500">Your cart is empty.</div>`;
+        return;
+      }
+      list.innerHTML = entries.map(([key, e]) => `
+        <div class="p-3.5 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="font-bold text-sm text-gray-900 truncate">
+              ${e.name}${e.size ? ` <span class="text-[10px] bg-amber-100 text-maroon-800 px-1.5 py-0.5 rounded font-bold ml-1">${e.size === 'F' ? 'Full' : 'Half'}</span>` : ''}
+            </div>
+            <div class="text-xs text-gray-500 mt-0.5">₹${e.price} × ${e.qty} = <strong class="text-gray-800">₹${e.price * e.qty}</strong></div>
+          </div>
+          <div class="flex items-center gap-2 bg-gray-100 border border-gray-200 rounded-xl px-1.5 py-1 shrink-0">
+            <button onclick="updateQty('${key}', -1)" class="w-6 h-6 rounded-lg hover:bg-white text-maroon-700 font-extrabold text-base flex items-center justify-center">−</button>
+            <span class="font-bold text-xs min-w-[16px] text-center">${e.qty}</span>
+            <button onclick="updateQty('${key}', 1)" class="w-6 h-6 rounded-lg hover:bg-white text-maroon-700 font-extrabold text-base flex items-center justify-center">+</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ==================== DIRECT UPI PAYMENT FLOW ====================
+    function getUpiDeepLink(amount, orderNote) {
+      const pa = encodeURIComponent(SHOP_UPI_ID);
+      const pn = encodeURIComponent(SHOP_UPI_NAME);
+      const tn = encodeURIComponent(orderNote);
+      return `upi://pay?pa=${pa}&pn=${pn}&am=${amount}&cu=INR&tn=${tn}`;
+    }
+
+    function copyUpiId() {
+      navigator.clipboard.writeText(SHOP_UPI_ID).then(() => {
+        showToast('UPI ID copied!');
+      }).catch(() => {
+        showToast(SHOP_UPI_ID);
+      });
+    }
+
+    function startOnlinePayment() {
+      const { total } = getCartTotals();
+      if (total <= 0) return;
+
+      const orderNote = `Table-${tableNumber}-Order`;
+      const upiUrl = getUpiDeepLink(total, orderNote);
+      const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiUrl)}`;
+
+      document.getElementById('rzp-amount').textContent = total;
+      document.getElementById('rzp-options-view').innerHTML = `
+        <div class="text-center space-y-3">
+          <div class="text-xs font-bold text-gray-500 uppercase tracking-wider">Scan QR or Open UPI App</div>
+
+          <div class="flex justify-center">
+            <img
+              src="${qrSrc}"
+              alt="UPI Payment QR Code"
+              class="w-44 h-44 rounded-xl border border-gray-200 p-1.5 bg-white shadow-sm"
+            />
+          </div>
+
+          <div class="flex items-center justify-center gap-2 bg-gray-100 rounded-xl px-3 py-2">
+            <span class="font-mono text-xs font-bold text-[#0C2451] select-all">${SHOP_UPI_ID}</span>
+            <button
+              onclick="copyUpiId()"
+              class="px-2 py-0.5 rounded-md bg-white border border-gray-300 text-[10px] font-bold text-gray-700 hover:bg-gray-50"
+            >Copy</button>
+          </div>
+
+          <a
+            href="${upiUrl}"
+            class="block w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow transition"
+          >
+            📱 Pay ₹${total} via UPI App
+          </a>
+
+          <div class="text-left pt-2 border-t border-gray-200 space-y-2">
+            <input
+              id="upi-utr-input"
+              type="text"
+              placeholder="UTR / Transaction ID (Optional)"
+              class="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs focus:outline-none focus:ring-2 focus:ring-[#0C2451]"
+            />
+            <div class="flex gap-2">
+              <button onclick="closePaymentModal()" class="flex-1 py-2.5 rounded-xl border border-gray-300 text-gray-700 font-semibold text-xs hover:bg-gray-50">Cancel</button>
+              <button onclick="confirmUpiPayment()" class="flex-[2] py-2.5 rounded-xl bg-[#0C2451] hover:bg-[#133575] text-white font-bold text-xs shadow">✓ I Have Paid</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('rzp-options-view').classList.remove('hidden');
+      document.getElementById('rzp-processing-view').classList.add('hidden');
+      document.getElementById('payment-modal').classList.remove('hidden');
+    }
+
+    function closePaymentModal() {
+      document.getElementById('payment-modal').classList.add('hidden');
+    }
+
+    function confirmUpiPayment() {
+      const utrEl = document.getElementById('upi-utr-input');
+      const utr = utrEl && utrEl.value.trim() ? utrEl.value.trim() : 'UPI_TO_VERIFY';
+
+      document.getElementById('rzp-options-view').classList.add('hidden');
+      document.getElementById('rzp-processing-view').classList.remove('hidden');
+
+      setTimeout(() => {
+        closePaymentModal();
+        generateAndShowBill({
+          status: 'PAID',
+          paymentLabel: 'PAID VIA UPI',
+          txnId: utr
+        });
+      }, 600);
+    }
+
+    function placeCounterOrder() {
+      if (getCartTotals().total <= 0) return;
+      generateAndShowBill({
+        status: 'COUNTER',
+        paymentLabel: 'PAY AT COUNTER',
+        txnId: ''
+      });
+    }
+
+    function generateAndShowBill({ status, paymentLabel, txnId }) {
+      const items = Object.values(cart);
+      const { total } = getCartTotals();
+      const orderId = `TM-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+      const now = new Date();
+      const dateStr = now.toLocaleString('en-IN', {
+        day: '2-digit', month: 'short', year: 'numeric',
+        hour: '2-digit', minute: '2-digit', hour12: true
+      });
+      const timeOnly = now.toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+      const custName = document.getElementById('customer-name').value.trim();
+      const custPhone = document.getElementById('customer-phone').value.trim();
+
+      const newOrder = {
+        orderId,
+        tableNumber,
+        timestamp: now.getTime(),
+        dateStr: timeOnly,
+        paymentStatus: status,
+        paymentLabel,
+        txnId,
+        custName,
+        custPhone,
+        items: items.map(i => ({ ...i })),
+        total,
+        status: 'Pending',
+        kitchenNote: ''
+      };
+      saveOrderForKitchen(newOrder);
+      showToast(`Order ${orderId} confirmed!`);
+
+      lastBillData = { orderId, dateStr, tableNumber, items, total, status, paymentLabel, txnId, custName, custPhone };
+
+      document.getElementById('bill-order-id').textContent = orderId;
+      document.getElementById('bill-datetime').textContent = dateStr;
+      document.getElementById('bill-table').textContent = `Table ${tableNumber}`;
+
+      const badge = document.getElementById('bill-status-badge');
+      const txnEl = document.getElementById('bill-txn-id');
+      if (status === 'PAID') {
+        badge.className = 'inline-block px-3 py-1 rounded-full text-xs font-bold tracking-wide bg-green-100 text-green-800 border border-green-300';
+        badge.textContent = `✓ ${paymentLabel}`;
+        txnEl.textContent = txnId === 'UPI_TO_VERIFY' ? `Paid to: ${SHOP_UPI_ID}` : `UTR / Ref: ${txnId}`;
+      } else {
+        badge.className = 'inline-block px-3 py-1 rounded-full text-xs font-bold tracking-wide bg-amber-100 text-amber-900 border border-amber-300';
+        badge.textContent = `⏳ ${paymentLabel}`;
+        txnEl.textContent = 'Please pay at the counter.';
+      }
+
+      const custRow = document.getElementById('bill-customer-row');
+      if (custName || custPhone) {
+        custRow.classList.remove('hidden');
+        document.getElementById('bill-customer-info').textContent = [custName, custPhone].filter(Boolean).join(' • ');
+      } else {
+        custRow.classList.add('hidden');
+      }
+
+      document.getElementById('bill-items-tbody').innerHTML = items.map(e => `
+        <tr>
+          <td class="py-1.5 pr-1 font-medium">${e.name}${e.size ? ` (${e.size})` : ''}</td>
+          <td class="py-1.5 text-center">${e.qty}</td>
+          <td class="py-1.5 text-right">${e.price}</td>
+          <td class="py-1.5 text-right font-bold">${e.price * e.qty}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('bill-subtotal').textContent = total;
+      document.getElementById('bill-grand-total').textContent = total;
+
+      closeCartDrawer();
+      cart = {};
+      updateCartUI();
+      renderMenu();
+      document.getElementById('receipt-modal').classList.remove('hidden');
+    }
+
+    function sendBillToWhatsApp() {
+      if (!lastBillData) return;
+      const d = lastBillData;
+      const lines = [
+        `*Tri Murti Fast Food Centre*`,
+        `Order ID: *${d.orderId}*`,
+        `Table: *Table ${d.tableNumber}*`,
+        `Status: *${d.paymentLabel}*`,
+        d.txnId && d.txnId !== 'UPI_TO_VERIFY' ? `UTR / Ref: ${d.txnId}` : '',
+        d.custName ? `Name: ${d.custName}` : '',
+        d.custPhone ? `Phone: ${d.custPhone}` : '',
+        `------------------`,
+        ...d.items.map(i => `• ${i.name}${i.size ? ` (${i.size})` : ''} x${i.qty} = ₹${i.price * i.qty}`),
+        `------------------`,
+        `*Grand Total: ₹${d.total}*`
+      ].filter(Boolean).join('\n');
+      window.open(`https://wa.me/918918024497?text=${encodeURIComponent(lines)}`, '_blank');
+    }
+
+    function orderMoreItems() {
+      document.getElementById('receipt-modal').classList.add('hidden');
+    }
+
+    // Live sync across tabs for both menu edits and kitchen order status/messages
+    window.addEventListener('storage', (event) => {
+      if (event.key === MENU_STORAGE_KEY) {
+        MENU_DATA = loadMenuData();
+        renderMenu();
+      } else if (event.key === ORDERS_STORAGE_KEY) {
+        updateTrackerUI();
+      }
+    });
+
+    // Fallback polling every 2s for live tracker updates
+    setInterval(updateTrackerUI, 2000);
+
+    // Boot
+    window.addEventListener('DOMContentLoaded', () => {
+      initTableFromURL();
+      renderCategoryChips();
+      renderMenu();
+      updateCartUI();
+      updateTrackerUI();
+    });
+  </script>
+</body>
+</html>

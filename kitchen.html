@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tri Murti Kitchen Display — Live Orders (KDS)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#0B090A',
+            surface: '#161314',
+            card: '#1E191B',
+            gold: {
+              400: '#F8CA56',
+              500: '#F5B82E',
+              600: '#D99B16',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Subtle pulse for newly arrived pending tickets */
+    @keyframes ticketGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35); }
+      50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+    }
+    .pending-pulse {
+      animation: ticketGlow 2.4s ease-in-out infinite;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .ticket-enter {
+      animation: slideIn 0.25s ease-out;
+    }
+  </style>
+</head>
+<body class="bg-obsidian text-gray-100 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- ==================== STICKY TOP BAR ==================== -->
+  <header class="sticky top-0 z-40 bg-[#120F10]/95 backdrop-blur border-b border-white/10 shadow-xl">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand & Live Indicator -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-gold-500 text-obsidian font-black flex items-center justify-center text-sm shadow-lg shrink-0">
+          KDS
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2.5">
+            <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-white truncate">
+              Tri Murti Kitchen Display
+            </h1>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              LIVE
+            </span>
+          </div>
+          <p class="text-[11px] text-gray-400 truncate">
+            Malandighi, Durgapur • Synced via <span class="font-mono text-gray-300">trimurti_orders</span> • <span id="live-clock" class="font-mono text-gold-400">--:--:--</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- Sound Alert Toggle -->
+        <button
+          id="sound-toggle-btn"
+          onclick="toggleSound()"
+          class="px-3 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 bg-emerald-500/15 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/25"
+          title="Toggle new order chime"
+        >
+          <span id="sound-icon">🔔</span>
+          <span id="sound-label">Sound ON</span>
+        </button>
+
+        <!-- Manual Refresh -->
+        <button
+          onclick="manualRefresh()"
+          class="px-3 py-2 rounded-xl text-xs font-bold bg-white/5 hover:bg-white/10 text-gray-200 border border-white/15 transition flex items-center gap-1.5"
+          title="Refresh orders from localStorage"
+        >
+          <span>↻</span>
+          <span class="hidden sm:inline">Refresh</span>
+        </button>
+
+        <!-- Clear Completed -->
+        <button
+          onclick="openClearModal()"
+          class="px-3 py-2 rounded-xl text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/30 transition flex items-center gap-1.5"
+          title="Remove all completed orders"
+        >
+          <span>🗑️</span>
+          <span class="hidden sm:inline">Clear Completed</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="max-w-7xl w-full mx-auto px-4 py-5 flex-1 space-y-5">
+
+    <!-- Summary Stat Cards -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <!-- Pending -->
+      <div class="bg-card rounded-2xl p-4 border border-amber-500/30 shadow-lg">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Pending</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+        </div>
+        <div id="stat-pending" class="text-3xl font-black text-white mt-1.5 font-mono">0</div>
+        <div class="text-[11px] text-gray-400 mt-0.5">Waiting to cook</div>
+      </div>
+
+      <!-- Preparing -->
+      <div class="bg-card rounded-2xl p-4 border border-blue-500/30 shadow-lg">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-400">Preparing</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-blue-400"></span>
+        </div>
+        <div id="stat-preparing" class="text-3xl font-black text-white mt-1.5 font-mono">0</div>
+        <div class="text-[11px] text-gray-400 mt-0.5">On the stove</div>
+      </div>
+
+      <!-- Ready -->
+      <div class="bg-card rounded-2xl p-4 border border-emerald-500/30 shadow-lg">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Ready</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+        </div>
+        <div id="stat-ready" class="text-3xl font-black text-white mt-1.5 font-mono">0</div>
+        <div class="text-[11px] text-gray-400 mt-0.5">Ready to serve</div>
+      </div>
+
+      <!-- Today's Orders -->
+      <div class="bg-card rounded-2xl p-4 border border-white/10 shadow-lg">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-gray-300">Today's Orders</span>
+          <span class="text-xs">📋</span>
+        </div>
+        <div id="stat-total-orders" class="text-3xl font-black text-white mt-1.5 font-mono">0</div>
+        <div class="text-[11px] text-gray-400 mt-0.5">All statuses</div>
+      </div>
+
+      <!-- Total Revenue -->
+      <div class="col-span-2 sm:col-span-1 bg-card rounded-2xl p-4 border border-gold-500/30 shadow-lg">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-gold-400">Total Revenue</span>
+          <span class="text-xs">₹</span>
+        </div>
+        <div class="text-3xl font-black text-gold-400 mt-1.5 font-mono">₹<span id="stat-revenue">0</span></div>
+        <div class="text-[11px] text-gray-400 mt-0.5">Today's sales</div>
+      </div>
+    </section>
+
+    <!-- Filter Tabs -->
+    <section class="flex items-center justify-between gap-3 flex-wrap">
+      <div id="filter-tabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+      <div class="text-xs text-gray-400 font-medium">
+        Showing <span id="showing-count" class="text-white font-bold">0</span> orders
+      </div>
+    </section>
+
+    <!-- Live Orders Grid -->
+    <section id="orders-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></section>
+
+    <!-- Empty State -->
+    <section id="empty-state" class="hidden text-center py-20 bg-surface rounded-3xl border border-dashed border-white/15">
+      <div class="text-5xl mb-3">👨‍🍳</div>
+      <h2 class="text-xl font-extrabold text-white">No orders in this view</h2>
+      <p class="text-sm text-gray-400 mt-1.5 max-w-md mx-auto">
+        New orders placed from <span class="font-mono text-gray-300">index.html</span> will appear here automatically in real time with a sound alert.
+      </p>
+      <button onclick="setFilter('All Active')" class="mt-5 px-4 py-2 rounded-xl bg-gold-500 hover:bg-gold-400 text-obsidian font-bold text-xs transition">
+        View All Active Orders
+      </button>
+    </section>
+
+  </main>
+
+  <!-- ==================== CLEAR COMPLETED CONFIRM MODAL ==================== -->
+  <div id="clear-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+    <div class="bg-card border border-white/15 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <div>
+        <h3 class="text-lg font-extrabold text-white">Clear Completed Orders?</h3>
+        <p class="text-sm text-gray-400 mt-1">
+          This will permanently remove all <strong class="text-white">Completed</strong> orders from the kitchen display. Active orders will stay safe.
+        </p>
+      </div>
+      <div class="flex items-center gap-2.5 pt-1">
+        <button onclick="closeClearModal()" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-gray-200 font-bold text-sm transition">
+          Cancel
+        </button>
+        <button onclick="confirmClearCompleted()" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm transition">
+          Yes, Clear
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-gold-500 text-obsidian px-4 py-2.5 rounded-xl shadow-2xl text-xs font-extrabold tracking-wide"></div>
+
+  <!-- ==================== KDS SCRIPT ==================== -->
+  <script>
+    const ORDERS_STORAGE_KEY = 'trimurti_orders';
+    const FILTER_OPTIONS = ['All Active', 'Pending', 'Preparing', 'Ready', 'Completed'];
+
+    // State
+    let orders = [];
+    let currentFilter = 'All Active';
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    // Realistic sample orders pre-loaded only if localStorage is completely empty
+    function getSampleOrders() {
+      const now = Date.now();
+      return [
+        {
+          orderId: 'TM-2026-1042',
+          tableNumber: 3,
+          timestamp: now - 2 * 60 * 1000, // 2 mins ago
+          dateStr: new Date(now - 2 * 60 * 1000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }),
+          paymentStatus: 'PAID',
+          paymentLabel: 'PAID ONLINE (UPI)',
+          txnId: 'pay_DEMO8291AB',
+          custName: 'Rahul',
+          custPhone: '9832012345',
+          items: [
+            { itemId: 'rc-6', name: 'Chicken Fried Rice', size: 'F', price: 140, qty: 1 },
+            { itemId: 'ch-6', name: 'Chilli Chicken Gravy', size: 'H', price: 100, qty: 1 },
+            { itemId: 'roll-3', name: 'Egg Chicken Roll', size: '', price: 70, qty: 2 }
+          ],
+          total: 380,
+          status: 'Pending'
+        },
+        {
+          orderId: 'TM-2026-1041',
+          tableNumber: 5,
+          timestamp: now - 8 * 60 * 1000, // 8 mins ago
+          dateStr: new Date(now - 8 * 60 * 1000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }),
+          paymentStatus: 'COUNTER',
+          paymentLabel: 'PAY AT COUNTER',
+          txnId: '',
+          custName: 'Ananya',
+          custPhone: '',
+          items: [
+            { itemId: 'cb-1', name: 'Lachha with Chilli Chicken', size: '', price: 150, qty: 2 },
+            { itemId: 'mm-1', name: 'Chicken Momo (6 Pcs.)', size: '', price: 50, qty: 1 }
+          ],
+          total: 350,
+          status: 'Preparing'
+        },
+        {
+          orderId: 'TM-2026-1039',
+          tableNumber: 1,
+          timestamp: now - 15 * 60 * 1000, // 15 mins ago
+          dateStr: new Date(now - 15 * 60 * 1000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }),
+          paymentStatus: 'PAID',
+          paymentLabel: 'PAID ONLINE (CARD)',
+          txnId: 'pay_DEMO5520XY',
+          custName: '',
+          custPhone: '',
+          items: [
+            { itemId: 'nd-5', name: 'Chicken Noodles', size: 'H', price: 40, qty: 2 },
+            { itemId: 'sn-4', name: 'Chicken Lollypop (4/2 Pcs.)', size: 'F', price: 140, qty: 1 }
+          ],
+          total: 220,
+          status: 'Ready'
+        }
+      ];
+    }
+
+    // Load / Save localStorage
+    function loadOrders({ seedIfEmpty = false } = {}) {
+      try {
+        const raw = localStorage.getItem(ORDERS_STORAGE_KEY);
+        if (!raw) {
+          if (seedIfEmpty) {
+            orders = getSampleOrders();
+            saveOrders();
+          } else {
+            orders = [];
+          }
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        orders = Array.isArray(parsed) ? parsed : [];
+      } catch (err) {
+        console.error('Error reading trimurti_orders:', err);
+        orders = [];
+      }
+    }
+
+    function saveOrders() {
+      try {
+        localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
+      } catch (err) {
+        console.error('Error saving trimurti_orders:', err);
+      }
+    }
+
+    // Web Audio API Chime Alert
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function playNewOrderChime() {
+      if (!soundEnabled) return;
+      try {
+        ensureAudioContext();
+        if (!audioCtx) return;
+
+        const now = audioCtx.currentTime;
+        const notes = [880, 1174.66, 1567.98]; // A5 -> D6 -> G6 crisp kitchen bell
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+
+          gain.gain.setValueAtTime(0.001, now + idx * 0.11);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.11 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.35);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.11);
+          osc.stop(now + idx * 0.11 + 0.38);
+        });
+      } catch (e) {
+        console.warn('Audio chime blocked until user interaction:', e);
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      const btn = document.getElementById('sound-toggle-btn');
+      const icon = document.getElementById('sound-icon');
+      const label = document.getElementById('sound-label');
+
+      if (soundEnabled) {
+        ensureAudioContext();
+        btn.className = 'px-3 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 bg-emerald-500/15 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/25';
+        icon.textContent = '🔔';
+        label.textContent = 'Sound ON';
+        playNewOrderChime();
+        showToast('Sound alerts enabled');
+      } else {
+        btn.className = 'px-3 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 bg-white/5 text-gray-400 border-white/15 hover:bg-white/10';
+        icon.textContent = '🔕';
+        label.textContent = 'Sound OFF';
+        showToast('Sound alerts muted');
+      }
+    }
+
+    // UI Helpers
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function formatElapsed(timestamp) {
+      if (!timestamp) return 'Just now';
+      const diffSec = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+      if (diffSec < 60) return `${diffSec}s ago`;
+      const mins = Math.floor(diffSec / 60);
+      if (mins < 60) return `${mins}m ago`;
+      const hrs = Math.floor(mins / 60);
+      const remMins = mins % 60;
+      return `${hrs}h ${remMins}m ago`;
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('live-clock').textContent = now.toLocaleTimeString('en-IN', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
+      });
+    }
+
+    // Stats & Filter Tabs
+    function updateStats() {
+      let pending = 0, preparing = 0, ready = 0, revenue = 0;
+      orders.forEach(o => {
+        if (o.status === 'Pending') pending++;
+        else if (o.status === 'Preparing') preparing++;
+        else if (o.status === 'Ready') ready++;
+        revenue += Number(o.total) || 0;
+      });
+
+      document.getElementById('stat-pending').textContent = pending;
+      document.getElementById('stat-preparing').textContent = preparing;
+      document.getElementById('stat-ready').textContent = ready;
+      document.getElementById('stat-total-orders').textContent = orders.length;
+      document.getElementById('stat-revenue').textContent = revenue.toLocaleString('en-IN');
+    }
+
+    function renderFilterTabs() {
+      const counts = {
+        'All Active': orders.filter(o => o.status !== 'Completed').length,
+        'Pending': orders.filter(o => o.status === 'Pending').length,
+        'Preparing': orders.filter(o => o.status === 'Preparing').length,
+        'Ready': orders.filter(o => o.status === 'Ready').length,
+        'Completed': orders.filter(o => o.status === 'Completed').length,
+      };
+
+      document.getElementById('filter-tabs').innerHTML = FILTER_OPTIONS.map(tab => {
+        const isActive = tab === currentFilter;
+        return `
+          <button
+            onclick="setFilter('${tab}')"
+            class="shrink-0 px-4 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-2 border ${
+              isActive
+                ? 'bg-gold-500 text-obsidian border-gold-400 shadow-lg'
+                : 'bg-card text-gray-300 border-white/10 hover:bg-white/10'
+            }"
+          >
+            <span>${tab}</span>
+            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono ${
+              isActive ? 'bg-obsidian/20 text-obsidian' : 'bg-white/10 text-gray-300'
+            }">${counts[tab]}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function setFilter(tab) {
+      currentFilter = tab;
+      renderFilterTabs();
+      renderOrders();
+    }
+
+    // Status Progression
+    function advanceOrderStatus(orderId, nextStatus) {
+      const idx = orders.findIndex(o => o.orderId === orderId);
+      if (idx === -1) return;
+      orders[idx].status = nextStatus;
+      saveOrders();
+      updateStats();
+      renderFilterTabs();
+      renderOrders();
+      showToast(`${orderId} → ${nextStatus}`);
+    }
+
+    // Clear Completed
+    function openClearModal() {
+      const hasCompleted = orders.some(o => o.status === 'Completed');
+      if (!hasCompleted) {
+        showToast('No completed orders to clear');
+        return;
+      }
+      document.getElementById('clear-modal').classList.remove('hidden');
+    }
+
+    function closeClearModal() {
+      document.getElementById('clear-modal').classList.add('hidden');
+    }
+
+    function confirmClearCompleted() {
+      orders = orders.filter(o => o.status !== 'Completed');
+      saveOrders();
+      closeClearModal();
+      updateStats();
+      renderFilterTabs();
+      renderOrders();
+      showToast('Cleared completed orders');
+    }
+
+    function manualRefresh() {
+      const prevIds = new Set(orders.map(o => o.orderId));
+      loadOrders({ seedIfEmpty: false });
+      const hasNew = orders.some(o => !prevIds.has(o.orderId));
+      updateStats();
+      renderFilterTabs();
+      renderOrders();
+      if (hasNew) {
+        playNewOrderChime();
+        showToast('New order arrived!');
+      } else {
+        showToast('Synced with localStorage');
+      }
+    }
+
+    // Render Order Cards
+    function getStatusTheme(status) {
+      switch (status) {
+        case 'Pending':
+          return {
+            border: 'border-amber-500/70 pending-pulse',
+            headerBg: 'bg-amber-500/15 border-b border-amber-500/30',
+            badge: 'bg-amber-500 text-obsidian',
+            tableBg: 'bg-amber-500 text-obsidian',
+            btn: `<button onclick="advanceOrderStatus('{ID}', 'Preparing')" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-sm shadow-lg transition active:scale-[0.98]">Start Preparing →</button>`
+          };
+        case 'Preparing':
+          return {
+            border: 'border-blue-500/60',
+            headerBg: 'bg-blue-500/15 border-b border-blue-500/30',
+            badge: 'bg-blue-500 text-white',
+            tableBg: 'bg-blue-500 text-white',
+            btn: `<button onclick="advanceOrderStatus('{ID}', 'Ready')" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg transition active:scale-[0.98]">Mark Ready ✓</button>`
+          };
+        case 'Ready':
+          return {
+            border: 'border-emerald-500/60',
+            headerBg: 'bg-emerald-500/15 border-b border-emerald-500/30',
+            badge: 'bg-emerald-500 text-obsidian',
+            tableBg: 'bg-emerald-500 text-obsidian',
+            btn: `<button onclick="advanceOrderStatus('{ID}', 'Completed')" class="w-full py-3 rounded-xl bg-slate-600 hover:bg-slate-500 text-white font-extrabold text-sm shadow-lg transition active:scale-[0.98]">Complete Order</button>`
+          };
+        default: // Completed
+          return {
+            border: 'border-slate-700 opacity-75',
+            headerBg: 'bg-slate-800/70 border-b border-slate-700',
+            badge: 'bg-slate-600 text-gray-200',
+            tableBg: 'bg-slate-700 text-gray-200',
+            btn: `<div class="w-full py-2.5 rounded-xl bg-slate-800 text-slate-400 text-center font-bold text-xs border border-slate-700">✓ Completed & Served</div>`
+          };
+      }
+    }
+
+    function renderOrders() {
+      const grid = document.getElementById('orders-grid');
+      const empty = document.getElementById('empty-state');
+
+      const filtered = orders.filter(o => {
+        if (currentFilter === 'All Active') return o.status !== 'Completed';
+        return o.status === currentFilter;
+      });
+
+      document.getElementById('showing-count').textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      grid.innerHTML = filtered.map(order => {
+        const theme = getStatusTheme(order.status);
+        const isPaid = order.paymentStatus === 'PAID';
+        const paymentBadge = isPaid
+          ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">● PAID ONLINE</span>`
+          : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-orange-500/20 text-orange-300 border border-orange-500/40">● PAY AT COUNTER</span>`;
+
+        const itemsHtml = (order.items || []).map(item => {
+          const variant = item.size === 'F' ? 'Full' : item.size === 'H' ? 'Half' : '';
+          const lineTotal = (Number(item.price) || 0) * (Number(item.qty) || 1);
+          return `
+            <div class="flex items-start justify-between gap-2 py-2 border-b border-white/5 last:border-b-0">
+              <div class="flex items-start gap-2.5 min-w-0">
+                <span class="shrink-0 w-7 h-7 rounded-lg bg-white/10 text-gold-400 font-mono font-black text-sm flex items-center justify-center">
+                  ${item.qty}×
+                </span>
+                <div class="min-w-0">
+                  <div class="font-bold text-sm text-white leading-snug">
+                    ${item.name}
+                    ${variant ? `<span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-gold-500/20 text-gold-300 border border-gold-500/30">${variant}</span>` : ''}
+                  </div>
+                  <div class="text-[11px] text-gray-400 font-mono">₹${item.price} each</div>
+                </div>
+              </div>
+              <div class="font-mono font-bold text-sm text-gray-200 shrink-0">₹${lineTotal}</div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <article class="ticket-enter bg-card rounded-2xl border-2 ${theme.border} overflow-hidden flex flex-col justify-between shadow-xl">
+            <div>
+              <!-- Card Header -->
+              <div class="${theme.headerBg} px-4 py-3 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="${theme.tableBg} px-3 py-1 rounded-xl font-black text-base tracking-tight shrink-0 shadow">
+                    T-${order.tableNumber}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="font-mono text-xs font-bold text-white truncate">${order.orderId}</div>
+                    <div class="text-[11px] text-gray-300 flex items-center gap-1.5">
+                      <span>${order.dateStr || ''}</span>
+                      <span>•</span>
+                      <span class="font-mono font-semibold text-gold-300 elapsed-time" data-ts="${order.timestamp || ''}">${formatElapsed(order.timestamp)}</span>
+                    </div>
+                  </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider shrink-0 ${theme.badge}">
+                  ${order.status}
+                </span>
+              </div>
+
+              <!-- Payment & Optional Customer Row -->
+              <div class="px-4 py-2.5 flex items-center justify-between gap-2 flex-wrap border-b border-white/10 bg-black/20">
+                ${paymentBadge}
+                ${(order.custName || order.custPhone)
+                  ? `<span class="text-[11px] text-gray-300 truncate max-w-[170px]">👤 ${[order.custName, order.custPhone].filter(Boolean).join(' • ')}</span>`
+                  : `<span class="text-[11px] text-gray-500">Walk-in / Table</span>`}
+              </div>
+
+              <!-- Items List -->
+              <div class="px-4 py-2">
+                ${itemsHtml}
+              </div>
+            </div>
+
+            <!-- Card Footer -->
+            <div class="px-4 pb-4 pt-3 border-t border-white/10 bg-black/15 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Total Amount</span>
+                <span class="font-mono text-xl font-black text-gold-400">₹${order.total}</span>
+              </div>
+              ${theme.btn.replace('{ID}', order.orderId)}
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // Cross-tab real-time sync from index.html
+    window.addEventListener('storage', (e) => {
+      if (e.key === ORDERS_STORAGE_KEY) {
+        const prevIds = new Set(orders.map(o => o.orderId));
+        loadOrders({ seedIfEmpty: false });
+        const newlyAdded = orders.filter(o => !prevIds.has(o.orderId));
+        updateStats();
+        renderFilterTabs();
+        renderOrders();
+        if (newlyAdded.length > 0) {
+          playNewOrderChime();
+          const newest = newlyAdded[0];
+          showToast(`New Order: Table ${newest.tableNumber} (${newest.orderId})`);
+        }
+      }
+    });
+
+    // Periodically refresh elapsed time labels every 15 seconds
+    setInterval(() => {
+      document.querySelectorAll('.elapsed-time').forEach(el => {
+        const ts = parseInt(el.getAttribute('data-ts'), 10);
+        if (!isNaN(ts)) el.textContent = formatElapsed(ts);
+      });
+    }, 15000);
+
+    // Boot
+    window.addEventListener('DOMContentLoaded', () => {
+      loadOrders({ seedIfEmpty: true });
+      updateClock();
+      setInterval(updateClock, 1000);
+      updateStats();
+      renderFilterTabs();
+      renderOrders();
+    });
+  </script>
+</body>
+</html>
