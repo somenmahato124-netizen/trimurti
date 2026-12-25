@@ -11,8 +11,8 @@ Zero backend server required — powered by **HTML, Tailwind CSS, JavaScript**, 
 | Portal | URL | Purpose |
 | --- | --- | --- |
 | **Customer Menu** | [https://trimurti-eta.vercel.app/](https://trimurti-eta.vercel.app/) | QR-based ordering (`?table=1` to `?table=10`) |
-| **Kitchen Display (KDS)** | [https://trimurti-eta.vercel.app/kitchen.html](https://trimurti-eta.vercel.app/kitchen.html) | Live orders, status updates, customer messages |
-| **Owner Admin Panel** | [https://trimurti-eta.vercel.app/admin.html](https://trimurti-eta.vercel.app/admin.html) | Sales & day-end report, menu/price/stock control |
+| **Kitchen Display (KDS)** | [https://trimurti-eta.vercel.app/kitchen.html](XXXXXXXXXXXXXXXXXXXXXXXXX) | Live orders, status updates, customer messages |
+| **Owner Admin Panel** | [https://trimurti-eta.vercel.app/admin.html](XXXXXXXXXXXXXXXXXXXXXXXXX) | Sales & day-end report, menu/price/stock control |
 
 ---
 
